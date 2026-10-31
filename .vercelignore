@@ -1,0 +1,5 @@
+# segredos ficam nas variáveis de ambiente do projeto na Vercel, nunca no upload
+.env*
+!.env.example
+.claude
+supabase
