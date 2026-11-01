@@ -56,7 +56,7 @@ function Strip({ photos, small = false, className }: { photos: Moment[]; small?:
             </span>
             <div className="relative aspect-[4/5] overflow-hidden rounded-[3px] bg-black shadow-[0_0_0_1px_rgb(0_0_0/0.6)] group-hover:shadow-[0_20px_50px_-10px_rgb(0_0_0/0.8),0_0_0_2px_rgb(244_239_231/0.85)]" style={{ height: "var(--fh)" }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.src} alt={small ? "" : p.title} loading="lazy" draggable={false} className="film-img h-full w-full object-cover" />
+              <img src={p.src} alt={small ? "" : p.title} loading="lazy" draggable={false} data-zoom={small ? undefined : ""} className="film-img h-full w-full cursor-zoom-in object-cover" />
               {!small && (p.tag || p.title) && (
                 <figcaption className="absolute inset-x-0 bottom-0 translate-y-full bg-gradient-to-t from-black/85 to-transparent px-3 pt-8 pb-3 transition-transform duration-500 group-hover:translate-y-0">
                   {p.tag && <p className="text-[11px] text-paper/70">{p.tag}</p>}

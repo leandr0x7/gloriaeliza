@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import Link from "next/link";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -10,6 +10,7 @@ import { useGSAP } from "@gsap/react";
 import CameraDive from "./CameraDive";
 import FilmRoll from "./FilmRoll";
 import Coverflow from "./Coverflow";
+import Lightbox, { type Shot } from "./Lightbox";
 
 gsap.registerPlugin(useGSAP, ScrollTrigger, ScrollSmoother, SplitText);
 
@@ -34,54 +35,70 @@ const HERO = [
 ];
 
 // Fotos de exemplo: usadas enquanto a seção estiver vazia no painel /admin/site.
+// Momentos: as 5 primeiras aparecem em todo lugar; da 6ª à 9ª só no desktop (no celular a rolagem ficaria longa).
 const DEFAULT_MOMENTS: Moment[] = [
   { src: F("pre-wedding-abraco"), tag: "Pré-wedding", title: "O abraço antes do sim" },
   { src: F("ensaio-jardim-1"), tag: "Ensaio individual", title: "Luz da tarde" },
   { src: F("quinze-anos"), tag: "Aniversário", title: "Quinze anos" },
   { src: F("casal-abraco"), tag: "Casal", title: "Cumplicidade" },
   { src: F("ensaio-cachos-1"), tag: "Ensaio individual", title: "Cachos ao vento" },
+  { src: F("casamento-civil-1"), tag: "Casamento civil", title: "Agora é oficial" },
+  { src: F("familia-mae-filho-2"), tag: "Família", title: "Colo de mãe" },
+  { src: F("infantil-aniversario"), tag: "Infantil", title: "Primeiro aninho" },
+  { src: F("evento-pregacao"), tag: "Eventos", title: "A palavra" },
 ];
+// "Por trás das lentes" → galeria horizontal de favoritos
 const DEFAULT_FAVORITES: Favorite[] = [
   { src: F("ensaio-costas-2"), title: "Elegância", text: "O vestido, o jardim e um olhar por cima do ombro." },
+  { src: F("familia-mae-filho-1"), title: "Laço", text: "Um beijo de mãe que atravessa os anos." },
   { src: F("pre-wedding-praia"), title: "Pé na areia", text: "O mar ao fundo e só os dois no mundo." },
+  { src: F("quinze-anos-pb"), title: "Quinze", text: "Preto e branco para um momento atemporal." },
   { src: F("ensaio-noite-2"), title: "Golden hour", text: "A última luz do dia no sorriso certo." },
-  { src: F("ensaio-cafe-2"), title: "Pausa", text: "Direção suave para um gesto natural." },
+  { src: F("casamento-civil-2"), title: "O buquê", text: "Um olhar para trás antes de dizer sim." },
+  { src: F("ensaio-feminino-2"), title: "Natural", text: "Pedra, cabelo solto e confiança." },
+  { src: F("evento-louvor"), title: "Louvor", text: "A voz e a fé no mesmo instante." },
+  { src: F("marca-barbeiro-2"), title: "Ofício", text: "Retrato profissional para uma marca com personalidade." },
   { src: F("retrato-intimo"), title: "Silêncio", text: "Um retrato próximo, sem pressa." },
-  { src: F("ensaio-praia-rosa"), title: "Brisa", text: "Rosa, mar e leveza." },
-  { src: F("ensaio-perfil"), title: "Verde", text: "Folhas, sombra e personalidade." },
 ];
+// Carrossel organizado por nicho: a etiqueta mostra o tipo de trabalho.
 const DEFAULT_DESTAQUES: Moment[] = [
-  { src: F("retrato-varanda-1"), tag: "Ensaio na varanda", title: "Sol de fim de tarde" },
-  { src: F("ensaio-taca"), tag: "Ensaio na varanda", title: "Brinde" },
-  { src: F("ensaio-mesa-2"), tag: "Ensaio na varanda", title: "Charme" },
-  { src: F("ensaio-jardim-2"), tag: "Ensaio no jardim", title: "Entre folhas" },
-  { src: F("ensaio-costas-1"), tag: "Ensaio no jardim", title: "Detalhes" },
-  { src: F("ensaio-noite-1"), tag: "Ensaio ao entardecer", title: "Presença" },
+  { src: F("retrato-varanda-1"), tag: "Ensaio feminino", title: "Sol de fim de tarde" },
+  { src: F("ensaio-feminino-1"), tag: "Ensaio feminino", title: "Olhar" },
+  { src: F("pre-wedding-praia"), tag: "Pré-wedding", title: "Pé na areia" },
+  { src: F("casamento-civil-1"), tag: "Casamento civil", title: "Agora é oficial" },
+  { src: F("casamento-civil-2"), tag: "Casamento civil", title: "O buquê" },
+  { src: F("quinze-anos-pb"), tag: "15 anos", title: "Atemporal" },
+  { src: F("infantil-aniversario"), tag: "Infantil", title: "Primeiro aninho" },
+  { src: F("familia-mae-filho-2"), tag: "Família", title: "Colo de mãe" },
+  { src: F("marca-barbeiro-1"), tag: "Marcas", title: "Identidade" },
+  { src: F("evento-ministracao"), tag: "Eventos", title: "Ministração" },
   { src: F("ensaio-cachos-2"), tag: "Ensaio individual", title: "Autêntica" },
-  { src: F("ensaio-cafe-1"), tag: "Ensaio no café", title: "Confiança" },
-  { src: F("retrato-varanda-2"), tag: "Ensaio na varanda", title: "Leveza" },
 ];
+// "Cada clique, uma história" → rolo de filme
 const DEFAULT_FILM: Moment[] = [
   { src: S("ensaio-mesa-1"), tag: "Ensaio", title: "Sorriso" },
+  { src: S("evento-adoracao"), tag: "Evento", title: "Adoração" },
   { src: S("pre-wedding-praia"), tag: "Pré-wedding", title: "Pé na areia" },
-  { src: S("ensaio-cafe-3"), tag: "Ensaio", title: "Olhar" },
+  { src: S("ensaio-feminino-1"), tag: "Ensaio", title: "Olhar" },
+  { src: S("infantil-aniversario"), tag: "Infantil", title: "Primeiro aninho" },
+  { src: S("casamento-civil-1"), tag: "Casamento civil", title: "Agora é oficial" },
+  { src: S("evento-celebracao"), tag: "Evento", title: "Celebração" },
   { src: S("quinze-anos"), tag: "Aniversário", title: "Quinze anos" },
-  { src: S("ensaio-jardim-3"), tag: "Ensaio", title: "Jardim" },
-  { src: S("casal-abraco"), tag: "Casal", title: "Juntos" },
-  { src: S("ensaio-noite-3"), tag: "Ensaio", title: "Entardecer" },
+  { src: S("marca-barbeiro-1"), tag: "Marca", title: "Identidade" },
+  { src: S("familia-mae-filho-1"), tag: "Família", title: "Laço" },
   { src: S("ensaio-cachos-1"), tag: "Ensaio", title: "Cachos" },
-  { src: S("ensaio-mesa-3"), tag: "Ensaio", title: "Charme" },
-  { src: S("retrato-intimo"), tag: "Retrato", title: "Silêncio" },
+  { src: S("evento-ministracao"), tag: "Evento", title: "Ministração" },
+  { src: S("casal-abraco"), tag: "Casal", title: "Juntos" },
+  { src: S("ensaio-feminino-2"), tag: "Ensaio", title: "Natural" },
+  { src: S("evento-louvor"), tag: "Evento", title: "Louvor" },
   { src: S("ensaio-noite-4"), tag: "Ensaio", title: "Noite" },
-  { src: S("ensaio-praia-rosa"), tag: "Ensaio", title: "Brisa" },
-];
-const SERVICOS = [
+];const SERVICOS = [
   { name: "Ensaio individual", price: "R$ 300", img: F("ensaio-jardim-2"), text: "Até 1 hora de ensaio externo, 20 fotos editadas, direção durante todo o ensaio e entrega digital em alta qualidade." },
   { name: "Ensaio de casal", price: "R$ 400", img: F("casal-abraco"), text: "Até 1h30 de ensaio externo, 30 fotos editadas, direção e registros espontâneos dos dois." },
   { name: "Pré-wedding", price: "R$ 550", img: F("pre-wedding-praia"), text: "Até 2 horas de ensaio e 50 fotos editadas para contar a história antes do grande dia." },
   { name: "Aniversário", price: "R$ 600", img: F("quinze-anos"), text: "Até 2 horas de cobertura com fotos espontâneas e posadas dos principais momentos da festa." },
-  { name: "Casamento civil", price: "R$ 650", img: F("pre-wedding-abraco"), text: "Até 2 horas de cobertura da cerimônia, dos noivos e das fotos com familiares e amigos." },
-  { name: "Eventos", price: "a partir de R$ 700", img: F("ensaio-noite-4"), text: "Cobertura personalizada, com momentos espontâneos e fotos posadas quando necessário." },
+  { name: "Casamento civil", price: "R$ 650", img: F("casamento-civil-1"), text: "Até 2 horas de cobertura da cerimônia, dos noivos e das fotos com familiares e amigos." },
+  { name: "Eventos", price: "a partir de R$ 700", img: F("evento-pregacao"), text: "Cobertura personalizada, com momentos espontâneos e fotos posadas quando necessário." },
 ];
 const VALORES = [
   ["Emoção", "Fotografias que despertam sentimentos."],
@@ -92,13 +109,17 @@ const VALORES = [
 const MANIFESTO = "Fotografar é mais do que registrar uma imagem. É perceber detalhes, sentimentos e momentos que merecem ser lembrados — para que, ao olhar de novo, você sinta tudo outra vez.";
 const INSTA = ["ensaio-taca", "pre-wedding-abraco", "ensaio-jardim-1", "quinze-anos", "ensaio-cachos-2", "casal-abraco", "ensaio-noite-1", "ensaio-praia-rosa"].map(S);
 const NAV = [["Trabalhos", "#trabalhos"], ["Sobre", "#sobre"], ["Destaques", "#destaques"], ["Serviços", "#servicos"], ["Contato", "#contato"]];
-// Grid editorial assimétrico para os 5 "momentos" (desktop): colunas, deslocamento vertical e proporção diferentes.
+// Grid editorial assimétrico dos "momentos" (desktop): colunas, deslocamento vertical e proporção diferentes.
 const MOMENT_LAYOUT = [
   { col: "lg:col-span-5", ratio: "aspect-[4/5]" },
   { col: "lg:col-span-3 lg:col-start-7 lg:mt-40", ratio: "aspect-[3/4]" },
   { col: "lg:col-span-3 lg:col-start-10 lg:-mt-10", ratio: "aspect-[2/3]" },
   { col: "lg:col-span-4 lg:col-start-2 lg:-mt-24", ratio: "aspect-[3/4]" },
   { col: "lg:col-span-5 lg:col-start-7 lg:mt-12", ratio: "aspect-[4/5]" },
+  { col: "lg:col-span-3 lg:col-start-1 lg:mt-10", ratio: "aspect-[3/4]" },
+  { col: "lg:col-span-4 lg:col-start-5 lg:-mt-24", ratio: "aspect-[4/5]" },
+  { col: "lg:col-span-3 lg:col-start-10 lg:mt-16", ratio: "aspect-[2/3]" },
+  { col: "lg:col-span-5 lg:col-start-3 lg:-mt-6", ratio: "aspect-[5/4]" },
 ];
 
 // ================================================================ página
@@ -109,6 +130,21 @@ export default function Portfolio({
   filme = DEFAULT_FILM,
 }: { momentos?: Moment[]; favoritos?: Favorite[]; destaques?: Moment[]; filme?: Moment[] }) {
   const root = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState<{ shots: Shot[]; index: number } | null>(null);
+
+  // Clique numa foto marcada com data-zoom abre em tela cheia; as setas percorrem as fotos da mesma seção.
+  function openZoom(e: ReactMouseEvent) {
+    const img = (e.target as Element).closest<HTMLImageElement>("img[data-zoom]");
+    if (!img) return;
+    const big = (src: string) => src.replace(/-sm\.jpg$/, ".jpg"); // miniatura → versão grande
+    const scope = img.closest("section") ?? document;
+    const shots: Shot[] = [];
+    scope.querySelectorAll<HTMLImageElement>("img[data-zoom]").forEach((el) => {
+      const src = big(el.getAttribute("src") ?? "");
+      if (!shots.some((s) => s.src === src)) shots.push({ src, alt: el.alt }); // o rolo de filme repete as fotos
+    });
+    setZoom({ shots, index: Math.max(0, shots.findIndex((s) => s.src === big(img.getAttribute("src") ?? ""))) });
+  }
 
   // Skills GSAP: ScrollSmoother criado ANTES dos ScrollTriggers; useGSAP+scope; matchMedia p/ reduced-motion;
   // SplitText com autoSplit/onSplit; quickTo p/ o que segue o mouse; só transform/opacity/clip-path.
@@ -294,27 +330,17 @@ export default function Portfolio({
         // ---------------------------------------------- contato abre em círculo sobre o escuro
         gsap.fromTo("#contato", { clipPath: "circle(0% at 50% 100%)" }, { clipPath: "circle(150% at 50% 100%)", ease: "none", scrollTrigger: { trigger: "#contato", start: "top bottom", end: "top 15%", scrub: true } });
 
-        // ---------------------------------------------- só com mouse: cursor e prévia de foto nos serviços
+        // ---------------------------------------------- só com mouse: prévia de foto que segue o cursor nos serviços
         mm.add("(pointer: fine)", () => {
-          const cursor = q(".cursor")[0];
-          gsap.set(cursor, { xPercent: -50, yPercent: -50, autoAlpha: 1 });
-          const cx = gsap.quickTo(cursor, "x", { duration: 0.45, ease: "power3" });
-          const cy = gsap.quickTo(cursor, "y", { duration: 0.45, ease: "power3" });
           const preview = q(".svc-preview")[0];
           gsap.set(preview, { xPercent: -50, yPercent: -50 });
           const px = gsap.quickTo(preview, "x", { duration: 0.7, ease: "power3" });
           const py = gsap.quickTo(preview, "y", { duration: 0.7, ease: "power3" });
           let shown = "";
           const move = (e: PointerEvent) => {
-            cx(e.clientX);
-            cy(e.clientY);
             px(e.clientX);
             py(e.clientY);
-            const target = e.target as Element;
-            const label = target.closest<HTMLElement>("[data-cursor]")?.dataset.cursor;
-            cursor.classList.toggle("big", !!label);
-            cursor.querySelector("span")!.textContent = label ?? "";
-            const img = target.closest<HTMLElement>("[data-preview]")?.dataset.preview ?? "";
+            const img = (e.target as Element).closest<HTMLElement>("[data-preview]")?.dataset.preview ?? "";
             if (img === shown) return;
             shown = img;
             if (img) preview.querySelector("img")!.src = img;
@@ -336,7 +362,8 @@ export default function Portfolio({
   );
 
   return (
-    <div ref={root} className="text-slate-ink">
+    <div ref={root} className="text-slate-ink" onClick={openZoom}>
+      {zoom && <Lightbox shots={zoom.shots} index={zoom.index} onIndex={(index) => setZoom({ ...zoom, index })} onClose={() => setZoom(null)} />}
       {/* ======================================================= fixos (fora do smooth-content) */}
       <div className="loader fixed inset-0 z-[100] motion-reduce:hidden" aria-hidden>
         <div className="loader-top slate-bg absolute inset-x-0 top-0 h-1/2" />
@@ -349,9 +376,6 @@ export default function Portfolio({
         </div>
       </div>
 
-      <div className="cursor pointer-events-none fixed top-0 left-0 z-[90] grid size-3 place-items-center rounded-full bg-slate-ink/90 text-[11px] text-paper opacity-0 transition-[width,height] duration-300 [&.big]:size-20 max-lg:hidden">
-        <span />
-      </div>
 
       {/* prévia de foto que segue o mouse na lista de serviços */}
       <div className="svc-preview pointer-events-none fixed top-0 left-0 z-[80] w-56 opacity-0 max-lg:hidden" aria-hidden>
@@ -443,7 +467,7 @@ export default function Portfolio({
             <div className="relative mx-auto w-full max-w-[380px]">
               <div data-speed="1.06" className="absolute -top-5 -left-5 h-full w-full border border-dashed border-slate" aria-hidden />
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/gloria/gloria.jpg" alt="Glória Eliza fotografando um evento" className="about-photo relative aspect-[4/5] w-full object-cover" />
+              <img src="/gloria/gloria.jpg" alt="Glória Eliza fotografando um evento" data-zoom className="about-photo relative aspect-[4/5] w-full cursor-zoom-in object-cover" />
             </div>
             <div className="max-w-xl">
               <h2 className="split font-display text-5xl leading-[1.02] text-slate-ink sm:text-6xl">Oi, sou a Glória. A fotografia é o meu jeito de olhar.</h2>
@@ -477,12 +501,12 @@ export default function Portfolio({
           <section id="trabalhos" className="moments-wrap mx-auto max-w-[90rem] px-5 pb-32 sm:px-10">
             <h2 className="split max-w-3xl font-display text-5xl leading-[1.02] text-slate-ink sm:text-7xl">Momentos que capturei</h2>
             <div className="mt-16 grid gap-x-6 gap-y-14 sm:grid-cols-2 lg:grid-cols-12">
-              {momentos.slice(0, 5).map((m, i) => (
-                <figure key={m.src + i} data-speed={[1, 1.12, 0.94, 1.06, 0.98][i % 5]} className={MOMENT_LAYOUT[i].col}>
-                  <div className="moment-img frame-print" data-cursor="ver">
+              {momentos.slice(0, MOMENT_LAYOUT.length).map((m, i) => (
+                <figure key={m.src + i} data-speed={[1, 1.12, 0.94, 1.06, 0.98, 1.08, 0.96, 1.1, 1][i]} className={`${MOMENT_LAYOUT[i].col} ${i >= 5 ? "max-lg:hidden" : ""}`}>
+                  <div className="moment-img frame-print">
                     <div className={`${MOMENT_LAYOUT[i].ratio} overflow-hidden`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={m.src} alt={m.title} loading="lazy" className="h-full w-full object-cover transition-transform duration-[1.4s] ease-out hover:scale-105" />
+                      <img src={m.src} alt={m.title} loading="lazy" data-zoom className="h-full w-full cursor-zoom-in object-cover transition-transform duration-[1.4s] ease-out hover:scale-105" />
                     </div>
                   </div>
                   <figcaption className="mt-4 flex items-baseline justify-between gap-4">
@@ -506,11 +530,11 @@ export default function Portfolio({
                     <p className="mt-6 max-w-xs text-paper/75">Cada ensaio é planejado, dirigido com calma e cheio de registros espontâneos.</p>
                   </div>
                   {favoritos.map((f, i) => (
-                    <figure key={f.src + i} className="fav-card w-[78vw] shrink-0 snap-start md:w-[24vw]" data-cursor="arraste">
+                    <figure key={f.src + i} className="fav-card w-[78vw] shrink-0 snap-start md:w-[24vw]">
                       <div className="frame-print">
                         <div className="relative aspect-[4/5] overflow-hidden md:aspect-auto md:h-[58vh]">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={f.src} alt={f.title} loading="lazy" className="fav-img absolute inset-0 h-full w-[120%] max-w-none -translate-x-[10%] object-cover" />
+                          <img src={f.src} alt={f.title} loading="lazy" data-zoom className="fav-img cursor-zoom-in absolute inset-0 h-full w-[120%] max-w-none -translate-x-[10%] object-cover" />
                         </div>
                       </div>
                       <figcaption className="mt-5">
@@ -530,7 +554,7 @@ export default function Portfolio({
           <section id="destaques" className="paper relative z-10 -mt-16 overflow-hidden py-28 shadow-[0_-30px_60px_-30px_rgb(30_45_52/0.5)] md:py-36">
             <div className="mx-auto mb-14 flex max-w-[90rem] flex-wrap items-end justify-between gap-6 px-5 sm:px-10">
               <h2 className="split max-w-2xl font-display text-5xl leading-[1.02] text-slate-ink sm:text-7xl">Ensaios em destaque</h2>
-              <p className="max-w-xs text-slate-deep">Arraste, use as setas ou clique numa foto para trazê-la para a frente.</p>
+              <p className="max-w-xs text-slate-deep">Arraste, use as setas ou clique numa foto para trazê-la para a frente. Clique na foto da frente para ampliar.</p>
             </div>
             <Coverflow photos={destaques} />
           </section>
@@ -588,7 +612,7 @@ export default function Portfolio({
           <footer className="bg-slate-ink text-paper">
             <div className="grid grid-cols-4 sm:grid-cols-8">
               {INSTA.map((src, i) => (
-                <a key={i} href={IG_URL} data-cursor="abrir" className="group relative aspect-square overflow-hidden" aria-label="Abrir Instagram">
+                <a key={i} href={IG_URL} className="group relative aspect-square overflow-hidden" aria-label="Abrir Instagram">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={src} alt="" loading="lazy" className="h-full w-full object-cover opacity-80 transition duration-700 group-hover:scale-110 group-hover:opacity-100" />
                 </a>

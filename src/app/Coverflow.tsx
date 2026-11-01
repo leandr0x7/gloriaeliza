@@ -12,18 +12,26 @@ export default function Coverflow({ photos }: { photos: Moment[] }) {
   const root = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(Math.floor(photos.length / 2));
   const drag = useRef<number | null>(null);
-  const clamp = (i: number) => Math.max(0, Math.min(photos.length - 1, i));
-  const go = (i: number) => setActive(clamp(i));
-  const step = (d: number) => setActive((a) => clamp(a + d)); // funcional: cliques rápidos não se perdem
+  const prevD = useRef<number[]>([]);
+  const len = photos.length;
+  const wrap = (i: number) => ((i % len) + len) % len; // loop: depois da última vem a primeira
+  const go = (i: number) => setActive(wrap(i));
+  const step = (d: number) => setActive((a) => wrap(a + d)); // funcional: cliques rápidos não se perdem
 
   useGSAP(
     () => {
       const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
       const W = root.current!.querySelector<HTMLElement>(".cf-card")!.offsetWidth;
       gsap.utils.toArray<HTMLElement>(".cf-card", root.current).forEach((el, i) => {
-        const d = i - active;
+        // distância circular até a ativa: a pilha continua dos dois lados, sem fim
+        let d = wrap(i - active);
+        if (d > len / 2) d -= len;
         const side = Math.sign(d);
         const n = Math.abs(d);
+        // cartão que troca de lado (da ponta direita para a esquerda) teleporta escondido em vez de cruzar a tela
+        const was = prevD.current[i];
+        if (was !== undefined && Math.sign(was) * side < 0 && Math.abs(was - d) > 2) gsap.set(el, { autoAlpha: 0, x: side * (W * 0.62 + (n - 1) * W * 0.17) });
+        prevD.current[i] = d;
         gsap.to(el, {
           xPercent: -50,
           x: n === 0 ? 0 : side * (W * 0.62 + (n - 1) * W * 0.17),
@@ -68,7 +76,7 @@ export default function Coverflow({ photos }: { photos: Moment[] }) {
         onPointerDown={onDown}
         onPointerUp={onUp}
         onPointerCancel={() => (drag.current = null)}
-        data-cursor="arraste"
+       
       >
         {photos.map((p, i) => (
           <button
@@ -80,13 +88,13 @@ export default function Coverflow({ photos }: { photos: Moment[] }) {
             className="cf-card absolute top-0 left-1/2 aspect-[2/3] h-full bg-paper p-[6px] shadow-[0_40px_80px_-40px_rgb(20_30_35/0.7)] [transform-style:preserve-3d]"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={p.src} alt={p.title} loading="lazy" draggable={false} className="h-full w-full object-cover" />
+            <img src={p.src} alt={p.title} loading="lazy" draggable={false} data-zoom={i === active ? "" : undefined} className={`h-full w-full object-cover ${i === active ? "cursor-zoom-in" : ""}`} />
           </button>
         ))}
       </div>
 
       <div className="mx-auto mt-10 flex max-w-3xl items-end justify-between gap-6 px-4">
-        <button type="button" onClick={() => step(-1)} disabled={active === 0} aria-label="Foto anterior"
+        <button type="button" onClick={() => step(-1)} aria-label="Foto anterior"
           className="grid size-12 shrink-0 place-items-center border border-slate-ink/30 text-slate-ink transition-colors hover:bg-slate-ink hover:text-paper disabled:opacity-25">
           <ChevronLeft className="size-5" strokeWidth={1.25} />
         </button>
@@ -97,7 +105,7 @@ export default function Coverflow({ photos }: { photos: Moment[] }) {
             {active + 1} de {photos.length}
           </p>
         </div>
-        <button type="button" onClick={() => step(1)} disabled={active === photos.length - 1} aria-label="Próxima foto"
+        <button type="button" onClick={() => step(1)} aria-label="Próxima foto"
           className="grid size-12 shrink-0 place-items-center border border-slate-ink/30 text-slate-ink transition-colors hover:bg-slate-ink hover:text-paper disabled:opacity-25">
           <ChevronRight className="size-5" strokeWidth={1.25} />
         </button>
