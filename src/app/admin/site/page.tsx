@@ -83,7 +83,7 @@ export default function FotosDoSite() {
       await deleteFile(p);
       await load();
     } catch {
-      setNotice("Não foi possível trocar a foto. Tente de novo.");
+      setNotice("Não foi possível trocar a foto. Use JPEG ou PNG de até 50 MB (HEIC e RAW não abrem no navegador).");
     }
   }
 
@@ -113,7 +113,7 @@ export default function FotosDoSite() {
         </div>
       </fieldset>
 
-      {!(info.single && list.length > 0) && <Uploader key={section} section={section} nextSort={list.length} mark={mark} category={!!info.category} onDone={load} />}
+      {!(info.single && list.length > 0) && <Uploader key={section} section={section} nextSort={Math.max(-1, ...list.map((p) => p.sort)) + 1} mark={mark} category={!!info.category} onDone={load} />}
 
       {notice && <p role="status" className="mt-6">{notice}</p>}
 
@@ -144,7 +144,7 @@ function Uploader({ section, nextSort, mark, category, onDone }: { section: Sect
   const [preview, setPreview] = useState("");
   const [progress, setProgress] = useState<{ done: number; failed: number } | null>(null);
 
-  const pick = (list: FileList | File[]) => setFiles([...list].filter((f) => f.type.startsWith("image/")));
+  const pick = (list: FileList | File[]) => (setProgress(null), setFiles)([...list].filter((f) => f.type.startsWith("image/")));
 
   // Mostra a primeira foto com a marca escolhida: é exatamente o que vai para o site.
   const first = files[0];
@@ -204,7 +204,7 @@ function Uploader({ section, nextSort, mark, category, onDone }: { section: Sect
           <span>Arraste as fotos aqui ou clique para escolher. Pode ser várias de uma vez.</span>
           <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => e.target.files && pick(e.target.files)} />
         </label>
-        {progress && progress.failed > 0 && <p role="alert" className="mt-3 text-sm">{progress.failed} {progress.failed === 1 ? "foto não foi enviada" : "fotos não foram enviadas"}. Tente de novo.</p>}
+        {progress && progress.failed > 0 && <p role="alert" className="mt-3 text-sm">{progress.failed} {progress.failed === 1 ? "foto não foi enviada" : "fotos não foram enviadas"}. Use JPEG ou PNG de até 50 MB (HEIC e RAW não abrem no navegador).</p>}
       </>
     );
   }

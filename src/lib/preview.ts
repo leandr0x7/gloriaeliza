@@ -14,6 +14,8 @@ async function draw(file: File, max: number) {
   c.width = Math.round(bmp.width * scale);
   c.height = Math.round(bmp.height * scale);
   const ctx = c.getContext("2d")!;
+  ctx.fillStyle = "#fff"; // PNG transparente: JPEG não tem alfa e ficaria preto
+  ctx.fillRect(0, 0, c.width, c.height);
   ctx.drawImage(bmp, 0, 0, c.width, c.height);
   return { bmp, c, ctx, w: c.width, h: c.height };
 }

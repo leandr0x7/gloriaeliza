@@ -276,7 +276,7 @@ export default function Portfolio({
         // ---------------------------------------------- favoritos: horizontal fixado + inclinação pela velocidade (desktop)
         mm.add("(min-width: 768px)", () => {
           const track = q(".fav-track")[0];
-          const dist = () => track.scrollWidth - window.innerWidth;
+          const dist = () => Math.max(1, track.scrollWidth - window.innerWidth); // poucas fotos: a faixa pode caber inteira na tela
           const skew = gsap.quickTo(q(".fav-card"), "skewX", { duration: 0.4, ease: "power3" });
           const slide = gsap.to(track, {
             x: () => -dist(),

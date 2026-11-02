@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/supabase-server";
+import { downloadName } from "@/lib/format";
 import OriginalsGrid from "../../OriginalsGrid";
 
 export const metadata: Metadata = { title: "Fotos escolhidas", robots: { index: false, follow: false } };
@@ -23,9 +24,8 @@ export default async function Page({ params }: PageProps<"/originais/[token]">) 
   if (!album) notFound();
 
   const paths = album.photos.map((p) => p.storage_path);
-  const [{ data: view }, { data: download }] = paths.length
-    ? await Promise.all([db.storage.from("originals").createSignedUrls(paths, URL_TTL), db.storage.from("originals").createSignedUrls(paths, URL_TTL, { download: true })])
-    : [{ data: [] }, { data: [] }];
+  const { data: view } = paths.length ? await db.storage.from("originals").createSignedUrls(paths, URL_TTL) : { data: [] };
+  const download = await Promise.all(album.photos.map((p) => db.storage.from("originals").createSignedUrl(p.storage_path, URL_TTL, { download: downloadName(p.number, p.file_name, p.storage_path) })));
 
   return (
     <div className="paper min-h-dvh px-5 py-8 text-slate-ink sm:px-10">
@@ -34,7 +34,7 @@ export default async function Page({ params }: PageProps<"/originais/[token]">) 
         <h1 className="mt-10 mb-8 font-display text-[clamp(2.8rem,7vw,5.5rem)] leading-none">{album.client_name}</h1>
         <OriginalsGrid
           zipName={`${album.client_name} - fotos escolhidas`}
-          photos={album.photos.map((p, i) => ({ id: p.id, number: p.number, name: p.file_name, view: view?.[i]?.signedUrl ?? "", download: download?.[i]?.signedUrl ?? "" }))}
+          photos={album.photos.map((p, i) => ({ id: p.id, number: p.number, name: p.file_name, view: view?.[i]?.signedUrl ?? "", download: download[i].data?.signedUrl ?? "" }))}
         />
       </div>
     </div>

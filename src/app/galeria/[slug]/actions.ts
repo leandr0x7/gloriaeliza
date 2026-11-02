@@ -6,7 +6,7 @@ import { db, SLUG_RE } from "@/lib/supabase-server";
 // Cada ação recebe o slug e re-verifica tudo na BD: o browser não é de confiança.
 async function openAlbum(slug: string) {
   if (typeof slug !== "string" || !SLUG_RE.test(slug)) return null;
-  const { data } = await db.from("albums").select("id, status, included_photos").eq("url_slug", slug).maybeSingle();
+  const { data } = await db.from("albums").select("id, status, included_photos, extra_price_cents").eq("url_slug", slug).maybeSingle();
   return data;
 }
 
@@ -36,7 +36,7 @@ export async function submitSelection(slug: string) {
   if (!album || album.status !== "aguardando_selecao") return { ok: false, error: "Esta seleção já foi enviada." };
   const { count } = await db.from("photos").select("id", { count: "exact", head: true }).eq("album_id", album.id).eq("is_selected", true);
   if (!count) return { ok: false, error: "Selecione pelo menos uma foto." };
-  const status = count > album.included_photos ? "aguardando_pagamento" : "selecionado";
+  const status = count > album.included_photos && album.extra_price_cents > 0 ? "aguardando_pagamento" : "selecionado";
   await db.from("albums").update({ status }).eq("id", album.id);
   revalidatePath(`/galeria/${slug}`);
   return { ok: true, error: "" };

@@ -115,7 +115,7 @@ export default function Canister3D() {
   return (
     <div
       className="film-canister pointer-events-none absolute top-1/2 left-[3vw] z-10 -translate-y-1/2 max-sm:-left-8"
-      style={{ ["--cw" as string]: "calc((var(--fh) + 56px) * 0.6)", width: cw(1.2), height: cw(1.95), perspective: "1600px" }}
+      style={{ ["--cw" as string]: "calc((var(--fh) + 56px) * 0.6)", ["--can-label" as string]: LABEL, width: cw(1.2), height: cw(1.95), perspective: "1600px" }}
       aria-hidden
     >
       {/* sombra projetada no filme */}
@@ -123,7 +123,7 @@ export default function Canister3D() {
       <div className="can-tilt absolute inset-0 [transform-style:preserve-3d]" style={{ transform: "rotateX(-14deg)" }}>
         <div className="can-spin absolute inset-0 [transform-style:preserve-3d]" style={{ transform: "rotateY(-8deg)" }}>
           {/* corpo com rótulo */}
-          <Ring n={N} r={0.5} h={bodyH} y={bodyY} bg={LABEL} size={`calc(var(--cw) * ${Math.PI}) 100%`} offset={N / 2} />
+          <Ring n={N} r={0.5} h={bodyH} y={bodyY} bg="var(--can-label)" size={`calc(var(--cw) * ${Math.PI}) 100%`} offset={N / 2} />
           {/* aros metálicos de cima e de baixo, um pouco mais largos que o corpo */}
           <Ring n={N} r={0.53} h={capH} y={topRimY} bg={METAL_RIM} />
           <Ring n={N} r={0.53} h={capH} y={bodyY + bodyH / 2 + capH / 2} bg={METAL_RIM} />

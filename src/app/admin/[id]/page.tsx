@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Trash2, Upload } from "lucide-react";
 import { supabase } from "@/lib/supabase-browser";
 import { makePreview } from "@/lib/preview";
-import { brl, num, sessionState, type AlbumStatus } from "@/lib/format";
+import { brl, downloadName, num, sessionState, type AlbumStatus } from "@/lib/format";
 import OriginalsGrid, { type Original } from "../../OriginalsGrid";
 
 type Album = {
@@ -58,9 +58,9 @@ export default function SessaoPage({ params }: PageProps<"/admin/[id]">) {
     const paths = chosen.map((p) => p.storage_path);
     const [view, dl] = await Promise.all([
       supabase.storage.from("originals").createSignedUrls(paths, 3600 * 3),
-      supabase.storage.from("originals").createSignedUrls(paths, 3600 * 3, { download: true }),
+      Promise.all(chosen.map((p) => supabase.storage.from("originals").createSignedUrl(p.storage_path, 3600 * 3, { download: downloadName(p.number, p.file_name, p.storage_path) }))),
     ]);
-    setOriginals(chosen.map((p, i) => ({ id: p.id, number: p.number, name: p.file_name, view: view.data?.[i]?.signedUrl ?? "", download: dl.data?.[i]?.signedUrl ?? "" })));
+    setOriginals(chosen.map((p, i) => ({ id: p.id, number: p.number, name: p.file_name, view: view.data?.[i]?.signedUrl ?? "", download: dl[i].data?.signedUrl ?? "" })));
   }, [id]);
 
   useEffect(() => {
@@ -287,7 +287,7 @@ export default function SessaoPage({ params }: PageProps<"/admin/[id]">) {
           <div className="mt-3" aria-live="polite">
             <div className="h-px bg-slate-ink/20"><div className="h-px bg-slate-ink transition-all" style={{ width: `${(progress.done / Math.max(1, progress.total)) * 100}%` }} /></div>
             <p className="mt-2 text-sm text-slate-deep">
-              {progress.done} de {progress.total} enviadas{progress.failed > 0 && `, ${progress.failed} com erro (tente enviar de novo)`}
+              {progress.done} de {progress.total} enviadas{progress.failed > 0 && `, ${progress.failed} com erro. Use JPEG ou PNG de até 50 MB (HEIC e RAW não abrem no navegador)`}
             </p>
           </div>
         )}
