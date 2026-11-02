@@ -77,5 +77,5 @@ export async function makeSiteImage(file: File, mode: WatermarkMode, text: strin
   if (mode === "mosaico") mosaic(ctx, w, h, text);
   if (mode === "discreta") signature(ctx, w, h, text);
   bmp.close();
-  return toBlob(c, 0.85);
+  return { blob: await toBlob(c, 0.85), width: w, height: h };
 }

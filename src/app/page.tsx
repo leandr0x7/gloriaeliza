@@ -1,20 +1,21 @@
 import { connection } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { loadSitePhotos } from "@/lib/site-photos";
 import Portfolio, { type Moment, type Favorite } from "./Portfolio";
 
 // Lê as fotos publicadas no /admin/site a cada visita (a dona publica e já aparece).
 export default async function Home() {
   await connection();
-  const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, { auth: { persistSession: false } });
-  const { data } = await sb.from("site_photos").select("section, storage_path, tag, title, description").order("sort").order("created_at");
-  const url = (p: string) => sb.storage.from("site").getPublicUrl(p).data.publicUrl;
-  const rows = (section: string) => (data ?? []).filter((r) => r.section === section);
+  const data = (await loadSitePhotos()) ?? [];
+  const rows = (section: string) => data.filter((r) => r.section === section);
 
+  // Banco fora do ar ou seção vazia → Portfolio usa as fotos padrão, e o site nunca fica sem imagem.
   const moments = (section: string): Moment[] | undefined => {
-    const list = rows(section).map((r) => ({ src: url(r.storage_path), tag: r.tag, title: r.title }));
-    return list.length ? list : undefined; // seção vazia no banco → Portfolio usa as fotos de exemplo
+    const list = rows(section).map((r) => ({ src: r.src, tag: r.tag, title: r.title }));
+    return list.length ? list : undefined;
   };
-  const favoritos: Favorite[] = rows("favoritos").map((r) => ({ src: url(r.storage_path), title: r.title, text: r.description }));
+  const favoritos: Favorite[] = rows("favoritos").map((r) => ({ src: r.src, title: r.title, text: r.description }));
+
+  const historia = rows("historia")[0];
 
   return (
     <Portfolio
@@ -22,6 +23,7 @@ export default async function Home() {
       favoritos={favoritos.length ? favoritos : undefined}
       destaques={moments("destaques")}
       filme={moments("filme")}
+      historia={historia ? { src: historia.src, title: historia.title || "Histórias que merecem ser lembradas." } : undefined}
     />
   );
 }

@@ -1,19 +1,8 @@
 @import "tailwindcss";
 
-/* Tons neutros escuros: a foto é a protagonista. */
 @theme {
-  --color-bg: #0d0c0b;
-  --color-surface: #1a1816;
-  --color-line: #2c2925;
-  --color-fg: #ece7df;
-  --color-muted: #8f877c;
-  --color-accent: #c9a27c;
-  --color-cream: #f4efe7;
-  --color-cream-2: #e9e2d6;
-  --color-ink: #1b1915;
-  --color-olive: #2e2b1d;
-  --color-tan: #c9a27c;
   --color-paper: #f5f2e8;
+  --color-paper-2: #ebe6da;
   --color-slate: #647b86;
   --color-slate-deep: #4f6570;
   --color-slate-ink: #32434b;
@@ -23,15 +12,16 @@
 }
 
 body {
-  background: var(--color-bg);
-  color: var(--color-fg);
+  background: var(--color-paper);
+  color: var(--color-slate-ink);
 }
 
+/* Painel e formulários: linhas finas e cantos retos, como o resto do site. */
 @layer components {
-  .field { @apply mt-1 w-full rounded-md border border-line bg-surface px-3 py-2 text-fg outline-none focus:border-accent; }
-  .label { @apply text-sm text-muted; }
-  .btn { @apply rounded-full bg-fg px-5 py-2.5 text-sm font-medium text-bg transition hover:bg-accent disabled:opacity-40; }
-  .btn-ghost { @apply rounded-full border border-line px-5 py-2.5 text-sm transition hover:border-fg disabled:opacity-40; }
+  .field { @apply w-full border-0 border-b border-slate-ink/30 bg-transparent py-2 text-slate-ink outline-none placeholder:text-slate-deep/50 focus:border-slate-ink; }
+  .label { @apply block text-sm text-slate-deep; }
+  .btn { @apply inline-block bg-slate-ink px-5 py-3 text-center text-sm text-paper transition-colors hover:bg-slate-deep disabled:opacity-40; }
+  .btn-ghost { @apply inline-block border border-current px-5 py-3 text-center text-sm transition-opacity hover:opacity-70 disabled:opacity-40; }
 }
 
 /* Galeria do cliente: sem seleção de texto, sem menu de toque longo no iOS. */
@@ -41,13 +31,12 @@ body {
   -webkit-touch-callout: none;
 }
 .protected img { -webkit-user-drag: none; }
+/* janela perdeu o foco ou atalho de captura: as fotos desfocam */
+.shielded img { filter: blur(28px); }
 
 @media print {
   body { display: none !important; }
 }
-
-/* Tom quente e unificado para fotos de portfólio */
-.warm { filter: sepia(0.22) saturate(0.85) contrast(1.05); }
 
 /* Papel: creme com grão e manchas de luz suaves (fundo do site da Glória) */
 .paper {

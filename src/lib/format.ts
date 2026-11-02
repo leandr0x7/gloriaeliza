@@ -4,10 +4,17 @@ export const brl = (cents: number) => brlFmt.format(cents / 100);
 // Nº 007: mesmo formato para a dona e para o cliente.
 export const num = (n: number) => String(n).padStart(3, "0");
 
-export const STATUS_LABEL = {
-  aguardando_selecao: "Aguardando seleção",
-  aguardando_pagamento: "Aguardando pagamento",
-  selecionado: "Seleção enviada",
-  pago: "Pago",
-} as const;
-export type AlbumStatus = keyof typeof STATUS_LABEL;
+// Categorias de trabalho da Glória: a lista que aparece ao classificar uma foto e vira o filtro do álbum.
+export const PHOTO_CATEGORIES = ["Ensaios", "Ensaio feminino", "Casais", "Pré-wedding", "Casamentos", "Casamento civil", "15 anos", "Aniversários", "Infantil", "Família", "Eventos", "Marcas", "Produtos"];
+
+export type AlbumStatus = "aguardando_selecao" | "aguardando_pagamento" | "selecionado" | "pago";
+
+// Em que pé está a sessão, em palavras simples. `todo` = depende da fotógrafa agora.
+export function sessionState(a: { status: AlbumStatus; delivered_at: string | null; included_photos: number; extra_price_cents: number }, total: number, chosen: number) {
+  const extras = Math.max(0, chosen - a.included_photos);
+  if (a.delivered_at) return { text: `Fotos entregues (${chosen})`, todo: false };
+  if (a.status === "aguardando_pagamento") return { text: `Escolheu ${chosen}. Falta combinar ${brl(extras * a.extra_price_cents)}`, todo: true };
+  if (a.status === "selecionado" || a.status === "pago") return { text: `Escolheu ${chosen}. Hora de editar e entregar`, todo: true };
+  if (!total) return { text: "Sem fotos ainda", todo: true };
+  return { text: chosen ? `Escolhendo: ${chosen} de ${a.included_photos}` : "Aguardando o cliente escolher", todo: false };
+}

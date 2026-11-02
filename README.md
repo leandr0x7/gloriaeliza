@@ -72,16 +72,22 @@ O bloqueio de clique direito, arrastar e atalhos (PrintScreen, Cmd+Shift+3/4/5, 
    ```
    Abra `/admin`.
 
-## Status do álbum
+## Fluxo de uma sessão
 
-`aguardando_selecao` → (finalizar dentro do pacote) → `selecionado`
-`aguardando_selecao` → (finalizar com extras) → `aguardando_pagamento` → (webhook) → `pago`
-Em `aguardando_pagamento`, o cliente pode "Alterar seleção", e o álbum volta para `aguardando_selecao`.
+1. Cliente abre o link e escolhe. Dentro do pacote: `selecionado`. Com fotos extras: `aguardando_pagamento`.
+2. A fotógrafa combina o pagamento e marca como pago no painel (`pago`). O pagamento online só entra com `NEXT_PUBLIC_CHECKOUT=stripe` e as Edge Functions publicadas.
+3. Ela edita, opcionalmente envia as versões tratadas (mesmo nome de arquivo) e libera o download (`delivered_at`). Antes disso, o link dos arquivos nem chega ao navegador do cliente.
 
-## Painel da dona
+## Painel (/admin)
 
-- **/admin → Sessões de clientes**: cria a sessão, envia as fotos (cada uma recebe **Nº 001, 002…** automaticamente no banco), copia o link privado ou envia pelo WhatsApp. Quando o cliente envia a seleção, a sessão mostra "✓ Seleção enviada" com a lista dos números e nomes dos arquivos (botões para copiar).
-- **/admin/site → Fotos do site**: publica, edita (etiqueta, título, descrição), reordena e remove as fotos das seções "Momentos que capturei" e "Meus momentos favoritos". Na hora de publicar escolhe a marca d'água: **assinatura discreta** (© no canto), **proteção total** (mosaico) ou nenhuma — o próprio sistema grava a marca na imagem antes de subir. Seção vazia = site mostra as fotos de exemplo.
+- **Permissão:** só entra quem está na tabela `site_admins`; as regras do banco (RLS + `is_admin()`) valem mesmo fora da interface. Para dar acesso a outra pessoa, crie a conta em Supabase → Authentication e rode: `insert into site_admins (user_id) select id from auth.users where email = 'email@da.pessoa';`
+- **Clientes:** sessões em ordem do que depende de você; cada sessão mostra sempre o próximo passo.
+- **Fotos escolhidas:** depois que o cliente envia, a sessão mostra as escolhidas sem marca d'água, com "Baixar todas" (.zip gerado no navegador) e um link privado `/originais/[token]` que pode ser desativado.
+- **Fotos do site:** Momentos, Ensaios em destaque, Por trás das lentes, Rolo de filme, Histórias que merecem ser lembradas e Álbum. Lista tudo o que está no ar; envia várias fotos de uma vez ou troca a imagem de uma foto mantendo título e posição; categoria em lista fixa (`PHOTO_CATEGORIES` em `src/lib/format.ts`). Seções da página inicial precisam de pelo menos 1 foto.
+
+## Álbum (/album)
+
+Página pública com todas as fotos da seção Álbum e filtro pela categoria de cada foto.
 
 ## Animações do site (GSAP)
 

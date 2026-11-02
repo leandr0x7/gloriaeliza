@@ -3,9 +3,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ChevronRight } from "lucide-react";
 import { supabase } from "@/lib/supabase-browser";
-import { brl, type AlbumStatus } from "@/lib/format";
-import StatusBadge from "./StatusBadge";
+import { sessionState, type AlbumStatus } from "@/lib/format";
 
 type Row = {
   id: string;
@@ -13,20 +13,22 @@ type Row = {
   included_photos: number;
   extra_price_cents: number;
   status: AlbumStatus;
+  delivered_at: string | null;
   created_at: string;
   photos: { is_selected: boolean }[];
 };
 
-export default function AdminHome() {
+export default function Clientes() {
   const router = useRouter();
   const [albums, setAlbums] = useState<Row[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    // ponytail: conta seleções no cliente; trocar por uma view com count() se houver milhares de fotos por álbum.
+    // ponytail: conta seleções no cliente; trocar por uma view com count() se houver milhares de fotos por sessão.
     supabase
       .from("albums")
-      .select("id, client_name, included_photos, extra_price_cents, status, created_at, photos(is_selected)")
+      .select("id, client_name, included_photos, extra_price_cents, status, delivered_at, created_at, photos(is_selected)")
       .order("created_at", { ascending: false })
       .then(({ data }) => setAlbums((data as Row[]) ?? []));
   }, []);
@@ -45,56 +47,51 @@ export default function AdminHome() {
       .select("id")
       .single();
     setBusy(false);
-    if (error) return alert(error.message);
+    if (error) return setError("Não foi possível criar a sessão. Confira os dados e tente de novo.");
     router.push(`/admin/${data.id}`);
   }
 
-  return (
-    <div className="grid gap-12 lg:grid-cols-[1fr_320px]">
-      <section>
-        <h1 className="mb-6 font-display text-4xl font-light">Sessões</h1>
-        {albums === null ? (
-          <p className="text-muted">Carregando…</p>
-        ) : albums.length === 0 ? (
-          <p className="text-muted">Ainda não há sessões. Crie a primeira ao lado.</p>
-        ) : (
-          <ul className="divide-y divide-line border-y border-line">
-            {albums.map((a) => (
-              <li key={a.id}>
-                <Link href={`/admin/${a.id}`} className="flex items-center justify-between gap-4 py-4 transition hover:bg-surface sm:px-3">
-                  <div>
-                    <p className="text-lg">{a.client_name}</p>
-                    <p className="text-sm text-muted">
-                      {a.photos.filter((p) => p.is_selected).length} de {a.included_photos} selecionadas · {a.photos.length} fotos ·{" "}
-                      extra {brl(a.extra_price_cents)}
-                    </p>
-                  </div>
-                  <StatusBadge status={a.status} />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+  const rows = (albums ?? [])
+    .map((a) => {
+      const chosen = a.photos.filter((p) => p.is_selected).length;
+      return { ...a, chosen, state: sessionState(a, a.photos.length, chosen) };
+    })
+    .sort((a, b) => Number(b.state.todo) - Number(a.state.todo)); // o que depende de você vem primeiro
 
-      <form onSubmit={create} className="flex h-fit flex-col gap-3 rounded-lg border border-line p-5">
-        <h2 className="mb-2 font-display text-2xl">Nova sessão</h2>
-        <label className="label">
-          Nome do cliente
-          <input name="client_name" required maxLength={120} className="field" />
-        </label>
-        <label className="label">
-          Fotos incluídas no pacote
-          <input name="included_photos" type="number" min={0} defaultValue={20} required className="field" />
-        </label>
-        <label className="label">
-          Preço por foto extra (R$)
-          <input name="extra_price" type="number" min={0} step="0.01" defaultValue="15.00" required className="field" />
-        </label>
-        <button disabled={busy} className="btn mt-2">
-          {busy ? "Criando…" : "Criar e enviar fotos"}
-        </button>
+  return (
+    <div>
+      <h1 className="font-display text-[clamp(3rem,7vw,5.5rem)] leading-none">Clientes</h1>
+
+      <form onSubmit={create} className="mt-10 grid items-end gap-x-6 gap-y-5 border-y border-slate-ink/15 py-6 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto]">
+        <label className="label sm:col-span-2 lg:col-span-1">Nome do cliente<input name="client_name" required maxLength={120} placeholder="Ex.: Marina e Paulo" className="field" /></label>
+        <label className="label">Fotos no pacote<input name="included_photos" type="number" min={0} defaultValue={20} required className="field" /></label>
+        <label className="label">Valor da foto extra (R$)<input name="extra_price" type="number" min={0} step="0.01" defaultValue="15.00" required className="field" /></label>
+        <button disabled={busy} className="btn sm:col-span-2 lg:col-span-1">{busy ? "Criando…" : "Nova sessão"}</button>
+        {error && <p role="alert" className="text-sm sm:col-span-2 lg:col-span-4">{error}</p>}
       </form>
+
+      {albums === null ? (
+        <p className="mt-10 text-slate-deep">Carregando…</p>
+      ) : !rows.length ? (
+        <p className="mt-10 max-w-md text-lg text-slate-deep">Nenhuma sessão ainda. Crie a primeira acima: depois é só enviar as fotos e mandar o link para o cliente.</p>
+      ) : (
+        <ul>
+          {rows.map((a) => (
+            <li key={a.id} className="border-b border-slate-ink/15">
+              <Link href={`/admin/${a.id}`} className="group flex items-center justify-between gap-4 py-6">
+                <span className="min-w-0">
+                  <span className="block truncate font-display text-3xl transition-transform duration-300 group-hover:translate-x-2 sm:text-4xl">{a.client_name}</span>
+                  <span className={`mt-1 flex items-center gap-2 text-sm ${a.state.todo ? "text-slate-ink" : "text-slate-deep/80"}`}>
+                    {a.state.todo && <span className="size-2 shrink-0 rounded-full bg-slate-ink" aria-label="Precisa da sua atenção" />}
+                    {a.state.text}
+                  </span>
+                </span>
+                <ChevronRight className="size-5 shrink-0 text-slate-deep" strokeWidth={1.25} />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

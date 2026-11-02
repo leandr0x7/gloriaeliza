@@ -13,19 +13,20 @@ export default async function Page({ params, searchParams }: PageProps<"/galeria
 
   const { data: album } = await db
     .from("albums")
-    .select("id, client_name, included_photos, extra_price_cents, status, photos(id, number, preview_path, storage_path, width, height, blur_data, is_selected)")
+    .select("id, client_name, included_photos, extra_price_cents, status, delivered_at, photos(id, number, preview_path, storage_path, width, height, blur_data, is_selected)")
     .eq("url_slug", slug)
     .order("number", { referencedTable: "photos" })
     .maybeSingle();
   if (!album) notFound();
 
   const photos = album.photos;
-  const { data: previews } = await db.storage.from("previews").createSignedUrls(photos.map((p) => p.preview_path), URL_TTL);
+  const { data: previews } = photos.length
+    ? await db.storage.from("previews").createSignedUrls(photos.map((p) => p.preview_path), URL_TTL)
+    : { data: [] };
 
-  // Originais em alta só depois de a seleção estar fechada (dentro do pacote) ou paga.
-  const delivered = album.status === "selecionado" || album.status === "pago";
+  // Arquivos em alta só depois que a fotógrafa libera (já tratados). Até lá, nem a URL chega ao navegador.
   const chosen = photos.filter((p) => p.is_selected);
-  const { data: originals } = delivered && chosen.length
+  const { data: originals } = album.delivered_at && chosen.length
     ? await db.storage.from("originals").createSignedUrls(chosen.map((p) => p.storage_path), URL_TTL, { download: true })
     : { data: [] };
 
@@ -36,6 +37,7 @@ export default async function Page({ params, searchParams }: PageProps<"/galeria
       included={album.included_photos}
       extraPriceCents={album.extra_price_cents}
       status={album.status}
+      delivered={!!album.delivered_at}
       justPaid={(await searchParams).pago === "1"}
       photos={photos.map((p, i) => ({
         id: p.id,

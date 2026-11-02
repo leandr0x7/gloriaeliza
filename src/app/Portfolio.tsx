@@ -108,7 +108,7 @@ const VALORES = [
 ];
 const MANIFESTO = "Fotografar é mais do que registrar uma imagem. É perceber detalhes, sentimentos e momentos que merecem ser lembrados — para que, ao olhar de novo, você sinta tudo outra vez.";
 const INSTA = ["ensaio-taca", "pre-wedding-abraco", "ensaio-jardim-1", "quinze-anos", "ensaio-cachos-2", "casal-abraco", "ensaio-noite-1", "ensaio-praia-rosa"].map(S);
-const NAV = [["Trabalhos", "#trabalhos"], ["Sobre", "#sobre"], ["Destaques", "#destaques"], ["Serviços", "#servicos"], ["Contato", "#contato"]];
+const NAV = [["Trabalhos", "#trabalhos"], ["Álbum", "/album"], ["Sobre", "#sobre"], ["Serviços", "#servicos"], ["Contato", "#contato"]];
 // Grid editorial assimétrico dos "momentos" (desktop): colunas, deslocamento vertical e proporção diferentes.
 const MOMENT_LAYOUT = [
   { col: "lg:col-span-5", ratio: "aspect-[4/5]" },
@@ -128,7 +128,8 @@ export default function Portfolio({
   favoritos = DEFAULT_FAVORITES,
   destaques = DEFAULT_DESTAQUES,
   filme = DEFAULT_FILM,
-}: { momentos?: Moment[]; favoritos?: Favorite[]; destaques?: Moment[]; filme?: Moment[] }) {
+  historia = { src: F("ensaio-noite-1"), title: "Histórias que merecem ser lembradas." },
+}: { momentos?: Moment[]; favoritos?: Favorite[]; destaques?: Moment[]; filme?: Moment[]; historia?: { src: string; title: string } }) {
   const root = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState<{ shots: Shot[]; index: number } | null>(null);
 
@@ -516,6 +517,7 @@ export default function Portfolio({
                 </figure>
               ))}
             </div>
+            <Link href="/album" className="mt-14 inline-block border-b border-slate-ink pb-1 text-lg text-slate-ink lg:mt-20">Ver o álbum completo</Link>
           </section>
 
           {/* --------------------------------------------- mergulho na câmera → favoritos */}
@@ -566,10 +568,10 @@ export default function Portfolio({
           <section className="expand relative h-dvh overflow-hidden">
             <div className="expand-frame absolute inset-0 bg-slate-ink">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={F("ensaio-noite-1")} alt="" loading="lazy" className="h-full w-full object-cover opacity-70" />
+              <img src={historia.src} alt="" loading="lazy" className="h-full w-full object-cover opacity-70" />
             </div>
             <div className="relative grid h-full place-items-center px-5 text-center text-paper">
-              <h2 className="expand-title max-w-5xl font-display text-[clamp(2.6rem,7vw,6.5rem)] leading-[1]">Histórias que merecem ser lembradas.</h2>
+              <h2 className="expand-title max-w-5xl font-display text-[clamp(2.6rem,7vw,6.5rem)] leading-[1]">{historia.title}</h2>
             </div>
           </section>
 
