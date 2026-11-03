@@ -1,3 +1,4 @@
+import Image from "next/image";
 import type { Moment } from "./Portfolio";
 import Canister3D from "./Canister3D";
 
@@ -22,7 +23,7 @@ export default function FilmRoll({ photos }: { photos: Moment[] }) {
       </div>
 
       {/* tira de fundo: menor, desfocada, no sentido contrário → profundidade */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-10 rotate-3 opacity-35 blur-[1.5px]" aria-hidden>
+      <div className="film-bg pointer-events-none absolute inset-x-0 bottom-10 rotate-3 opacity-35 blur-[1.5px]" aria-hidden>
         <Strip photos={base} small className="film-track-bg" />
       </div>
 
@@ -55,8 +56,7 @@ function Strip({ photos, small = false, className }: { photos: Moment[]; small?:
               <span className="ml-2">▸ {(i % photos.length) + 1}A</span>
             </span>
             <div className="relative aspect-[4/5] overflow-hidden rounded-[3px] bg-black shadow-[0_0_0_1px_rgb(0_0_0/0.6)] group-hover:shadow-[0_20px_50px_-10px_rgb(0_0_0/0.8),0_0_0_2px_rgb(244_239_231/0.85)]" style={{ height: "var(--fh)" }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.src} alt={small ? "" : p.title} loading="lazy" draggable={false} data-zoom={small ? undefined : ""} className="film-img h-full w-full cursor-zoom-in object-cover" />
+              <Image src={p.src} alt={small ? "" : p.title} width={320} height={400} sizes="(max-width: 767px) 180px, 260px" draggable={false} data-zoom={small ? undefined : ""} data-full={p.src} className="film-img h-full w-full cursor-zoom-in object-cover" />
               {!small && (p.tag || p.title) && (
                 <figcaption className="absolute inset-x-0 bottom-0 translate-y-full bg-gradient-to-t from-black/85 to-transparent px-3 pt-8 pb-3 transition-transform duration-500 group-hover:translate-y-0">
                   {p.tag && <p className="text-[11px] text-paper/70">{p.tag}</p>}

@@ -80,3 +80,15 @@ body {
   box-shadow: 0 1px 1px rgb(0 0 0 / 0.06), 0 24px 48px -24px rgb(30 45 52 / 0.55);
 }
 .frame-print > * { outline: 1px solid rgb(0 0 0 / 0.08); }
+
+/* Celular e tablet (mesma condição do `lite` no Portfolio): rolagem nativa e pintura barata. */
+@media (max-width: 767px), (hover: none) {
+  html { scroll-padding-top: 64px; }
+  .paper { background-image: none; }
+  .slate-bg { background-image: none; }
+  .nav { backdrop-filter: none !important; }
+  .hero { position: sticky; top: 0; height: 100svh; }
+  .hero-iris, .film-bg { display: none; }
+  .cam { height: 75svh; }
+  .expand { height: 70svh; }
+}

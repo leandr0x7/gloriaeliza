@@ -141,10 +141,10 @@ export default function Portfolio({
     const scope = img.closest("section") ?? document;
     const shots: Shot[] = [];
     scope.querySelectorAll<HTMLImageElement>("img[data-zoom]").forEach((el) => {
-      const src = big(el.getAttribute("src") ?? "");
+      const src = big(el.dataset.full ?? el.getAttribute("src") ?? "");
       if (!shots.some((s) => s.src === src)) shots.push({ src, alt: el.alt }); // o rolo de filme repete as fotos
     });
-    setZoom({ shots, index: Math.max(0, shots.findIndex((s) => s.src === big(img.getAttribute("src") ?? ""))) });
+    setZoom({ shots, index: Math.max(0, shots.findIndex((s) => s.src === big(img.dataset.full ?? img.getAttribute("src") ?? ""))) });
   }
 
   // Skills GSAP: ScrollSmoother criado ANTES dos ScrollTriggers; useGSAP+scope; matchMedia p/ reduced-motion;
@@ -153,17 +153,19 @@ export default function Portfolio({
     () => {
       const q = gsap.utils.selector(root);
       const mm = gsap.matchMedia();
+      // Celular e tablet: rolagem nativa e só efeitos baratos. A mesma condição está no globals.css.
+      const lite = matchMedia("(max-width: 767px), (hover: none)").matches;
 
       mm.add("(prefers-reduced-motion: reduce)", () => gsap.set(".loader", { display: "none" }));
 
       mm.add("(prefers-reduced-motion: no-preference)", () => {
         // ---------------------------------------------- rolagem suave + parallax por atributo (data-speed)
-        const smoother = ScrollSmoother.create({ wrapper: "#smooth-wrapper", content: "#smooth-content", smooth: 1, effects: true, smoothTouch: 0.1 });
+        const smoother = lite ? null : ScrollSmoother.create({ wrapper: "#smooth-wrapper", content: "#smooth-content", smooth: 1, effects: true });
         // fontes mudam a altura dos títulos depois do primeiro cálculo → recalcula os pontos de fixação
         document.fonts.ready.then(() => ScrollTrigger.refresh());
         const onClick = (e: MouseEvent) => {
           const a = (e.target as Element).closest<HTMLAnchorElement>('a[href^="#"]');
-          if (!a) return;
+          if (!a || !smoother) return; // sem smoother, a âncora nativa resolve
           e.preventDefault();
           smoother.scrollTo(a.getAttribute("href")!, true, "top 64px");
         };
@@ -179,9 +181,10 @@ export default function Portfolio({
           .to(".loader-top", { yPercent: -100, duration: 1.1 })
           .to(".loader-bottom", { yPercent: 100, duration: 1.1 }, "<")
           .to(".loader-text", { autoAlpha: 0, duration: 0.4 }, "<")
-          .set(".loader", { display: "none" })
-          // o diafragma abre e revela a primeira foto; o visor se monta dos cantos para dentro
-          .fromTo(".hero-iris", { "--iris": "0vmax" }, { "--iris": "120vmax", duration: 1.6, ease: "power3.inOut" }, "-=0.5")
+          .set(".loader", { display: "none" });
+        // o diafragma abre e revela a primeira foto; o visor se monta dos cantos para dentro
+        if (!lite) intro.fromTo(".hero-iris", { "--iris": "0vmax" }, { "--iris": "120vmax", duration: 1.6, ease: "power3.inOut" }, "-=0.5");
+        intro
           .from(".vf-corner", { scale: 1.8, autoAlpha: 0, duration: 1.1, stagger: 0.06, ease: "power3.out" }, "-=0.9")
           .from(".vf-focus", { scale: 2.2, autoAlpha: 0, duration: 0.8, ease: "back.out(2)" }, "-=0.6")
           .from(".vf-info > *", { y: 10, autoAlpha: 0, duration: 0.7, stagger: 0.08, ease: "power2.out" }, "-=0.5");
@@ -192,7 +195,7 @@ export default function Portfolio({
           onSplit: (self) => intro.from(self.words, { yPercent: 120, duration: 1.2, stagger: 0.08, ease: "power4.out" }, 2.4),
         });
         intro
-          .from(".hero-script", { autoAlpha: 0, filter: "blur(10px)", x: -24, duration: 1.3, ease: "power3.out" }, 2.9)
+          .from(".hero-script", { autoAlpha: 0, x: -24, duration: 1.3, ease: "power3.out" }, 2.9)
           .from(".hero-in", { y: 24, autoAlpha: 0, duration: 1, stagger: 0.1, ease: "power3.out" }, 3.1);
 
         // slideshow pelo visor: zoom lento + "clique" do obturador (diafragma fecha e reabre) na troca
@@ -202,23 +205,31 @@ export default function Portfolio({
         slides.forEach((s, i) => {
           const next = slides[(i + 1) % slides.length];
           const n = (i + 1) % slides.length;
+          const caption = () => {
+            q(".hero-cap")[0].textContent = next.dataset.cap ?? "";
+            q(".hero-count")[0].textContent = String(n + 1).padStart(2, "0");
+          };
+          if (lite) {
+            // celular: troca suave, sem máscara animada em tela cheia
+            show.to(next, { autoAlpha: 1, duration: 0.8 }, (i + 1) * D - 0.8).to(s, { autoAlpha: 0, duration: 0.8 }, "<").call(caption, undefined, (i + 1) * D - 0.8);
+            return;
+          }
           show
             .fromTo(s, { scale: 1.14 }, { scale: 1, duration: D, ease: "none" }, i * D)
             .to(".hero-iris", { "--iris": "0vmax", duration: 0.35, ease: "power3.in" }, (i + 1) * D - 0.35)
             .set(s, { autoAlpha: 0 }, (i + 1) * D)
             .set(next, { autoAlpha: 1 }, (i + 1) * D)
-            .call(() => {
-              q(".hero-cap")[0].textContent = next.dataset.cap ?? "";
-              q(".hero-count")[0].textContent = String(n + 1).padStart(2, "0");
-            }, undefined, (i + 1) * D)
+            .call(caption, undefined, (i + 1) * D)
             .to(".hero-iris", { "--iris": "120vmax", duration: 0.7, ease: "power3.out" }, (i + 1) * D + 0.05);
         });
         intro.call(() => show.play(), undefined, 2.2);
         // fora da tela, o slideshow pausa
-        ScrollTrigger.create({ trigger: ".hero", start: "top top", end: "bottom top", onLeave: () => show.pause(), onEnterBack: () => intro.progress() === 1 && show.play() });
+        ScrollTrigger.create({ start: 0, end: () => innerHeight, onLeave: () => show.pause(), onEnterBack: () => intro.progress() === 1 && show.play() });
 
         // ao rolar: o visor se abre para fora e some, a foto aproxima, o texto sobe
         const heroST = { trigger: ".hero", start: "top top", end: "bottom top", scrub: true };
+        if (lite) gsap.to(".hero-dim", { opacity: 0.7, ease: "none", scrollTrigger: { start: 0, end: () => innerHeight, scrub: true } }); // o hero fica parado por CSS (sticky)
+        else {
         gsap.to(".vf-corner-tl", { x: -80, y: -80, autoAlpha: 0, ease: "none", scrollTrigger: heroST });
         gsap.to(".vf-corner-tr", { x: 80, y: -80, autoAlpha: 0, ease: "none", scrollTrigger: heroST });
         gsap.to(".vf-corner-bl", { x: -80, y: 80, autoAlpha: 0, ease: "none", scrollTrigger: heroST });
@@ -229,6 +240,7 @@ export default function Portfolio({
         // o hero fica parado e a seção "Sobre" sobe por cima dele, como uma folha; o hero escurece por baixo
         ScrollTrigger.create({ trigger: ".hero", start: "top top", end: "bottom top", pin: true, pinSpacing: false });
         gsap.to(".hero-dim", { opacity: 0.7, ease: "none", scrollTrigger: heroST });
+        }
 
         // ---------------------------------------------- títulos: linhas sobem por máscara
         q(".split").forEach((el) =>
@@ -250,12 +262,16 @@ export default function Portfolio({
         q(".moment-img").forEach((el) =>
           gsap.fromTo(el, { clipPath: "inset(100% 0 0 0)" }, { clipPath: "inset(0% 0 0 0)", duration: 1.4, ease: "power4.inOut", scrollTrigger: { trigger: el, start: "top 88%" } }),
         );
-        gsap.to(".moments-wrap", { scale: 0.92, autoAlpha: 0.35, ease: "none", scrollTrigger: { trigger: ".cam", start: "top bottom", end: "top top", scrub: true } });
+        if (!lite) gsap.to(".moments-wrap", { scale: 0.92, autoAlpha: 0.35, ease: "none", scrollTrigger: { trigger: ".cam", start: "top bottom", end: "top top", scrub: true } });
 
         // ---------------------------------------------- mergulho na câmera (fixado, 3 telas de scroll)
         const R = () => Math.min(innerHeight * 0.22, innerWidth * 0.3);
         gsap.set(".cam-body", { transformOrigin: "50% 56.25%" });
-        gsap
+        // celular: a câmera aparece inteira e parada; ampliar 9× estoura a memória gráfica e quebra a pintura
+        if (lite) {
+          gsap.set(".cam-glass-text", { autoAlpha: 0 });
+          gsap.from(".cam-rig", { scale: 0.8, rotate: -6, duration: 1.2, ease: "power3.out", scrollTrigger: { trigger: ".cam", start: "top 70%" } });
+        } else gsap
           .timeline({ defaults: { ease: "none" }, scrollTrigger: { trigger: ".cam", start: "top top", end: "+=300%", pin: true, scrub: true, invalidateOnRefresh: true } })
           .from(".cam-rig", { scale: 0.7, rotate: -8, yPercent: 8, duration: 0.18, ease: "power2.out" })
           .to(".cam-intro", { autoAlpha: 0, y: -40, duration: 0.12 }, 0.14)
@@ -292,18 +308,18 @@ export default function Portfolio({
           gsap.to(".fav-progress", { scaleX: 1, ease: "none", scrollTrigger: { trigger: ".favs", start: "top top", end: () => "+=" + dist(), scrub: true } });
         });
         // a seção seguinte sobe por cima da escura, que recua
-        gsap.to(".fav-wrap", { scale: 0.92, transformOrigin: "50% 100%", ease: "none", scrollTrigger: { trigger: "#destaques", start: "top bottom", end: "top 20%", scrub: true } });
-        gsap.to(".fav-shade", { opacity: 0.6, ease: "none", scrollTrigger: { trigger: "#destaques", start: "top bottom", end: "top 20%", scrub: true } });
+        if (!lite) gsap.to(".fav-wrap", { scale: 0.92, transformOrigin: "50% 100%", ease: "none", scrollTrigger: { trigger: "#destaques", start: "top bottom", end: "top 20%", scrub: true } });
+        if (!lite) gsap.to(".fav-shade", { opacity: 0.6, ease: "none", scrollTrigger: { trigger: "#destaques", start: "top bottom", end: "top 20%", scrub: true } });
 
         // ---------------------------------------------- rolo de filme
         gsap.from(".film-canister", { xPercent: -130, rotate: -25, duration: 1.4, ease: "power3.out", scrollTrigger: { trigger: ".film-main", start: "top 80%" } });
         gsap.fromTo(".film-unroll", { clipPath: "inset(-90px 100% -90px 0)" }, { clipPath: "inset(-90px 0% -90px 0)", duration: 2.2, delay: 0.5, ease: "power2.inOut", scrollTrigger: { trigger: ".film-main", start: "top 80%" } });
         const film = gsap.fromTo(".film-track", { xPercent: -50 }, { xPercent: 0, duration: filme.length * 3.5, ease: "none", repeat: -1 });
-        const filmBg = gsap.fromTo(".film-track-bg", { xPercent: 0 }, { xPercent: -50, duration: filme.length * 6, ease: "none", repeat: -1 });
         // cartucho 3D: o eixo gira com o filme; o corpo balança devagar mostrando que é um objeto de verdade
-        const spindle = gsap.to(".can-spindle", { rotateY: -360, duration: 2.4, ease: "none", repeat: -1 });
-        const sway = gsap.fromTo(".can-spin", { rotateY: -16 }, { rotateY: 10, duration: 5, ease: "sine.inOut", repeat: -1, yoyo: true });
-        const loops = [film, filmBg, spindle, sway];
+        const spindle = gsap.to(".can-spindle", { rotateY: -360, duration: 2.4, ease: "none", repeat: -1, paused: lite });
+        const loops = lite
+          ? [film]
+          : [film, spindle, gsap.fromTo(".film-track-bg", { xPercent: 0 }, { xPercent: -50, duration: filme.length * 6, ease: "none", repeat: -1 }), gsap.fromTo(".can-spin", { rotateY: -16 }, { rotateY: 10, duration: 5, ease: "sine.inOut", repeat: -1, yoyo: true })];
         ScrollTrigger.create({ trigger: ".film-sec", start: "top bottom", end: "bottom top", onToggle: (s) => loops.forEach((t) => (s.isActive ? t.play() : t.pause())) });
         const filmEl = q(".film-main")[0];
         const slow = () => [film, spindle].forEach((t) => gsap.to(t, { timeScale: 0.08, duration: 0.9, ease: "power3.out", overwrite: true }));
@@ -323,13 +339,13 @@ export default function Portfolio({
         filmSec.addEventListener("pointermove", tilt);
 
         // ---------------------------------------------- citação: moldura pequena se expande até tela cheia (fixada)
-        gsap.timeline({ scrollTrigger: { trigger: ".expand", start: "top top", end: "+=140%", pin: true, scrub: true } })
+        if (!lite) gsap.timeline({ scrollTrigger: { trigger: ".expand", start: "top top", end: "+=140%", pin: true, scrub: true } })
           .fromTo(".expand-frame", { clipPath: "inset(20% 34% 20% 34%)" }, { clipPath: "inset(0% 0% 0% 0%)", ease: "none" })
           .fromTo(".expand-frame img", { scale: 1.4 }, { scale: 1, ease: "none" }, "<")
           .from(".expand-title", { autoAlpha: 0, yPercent: 30, ease: "none" }, "<0.3");
 
         // ---------------------------------------------- contato abre em círculo sobre o escuro
-        gsap.fromTo("#contato", { clipPath: "circle(0% at 50% 100%)" }, { clipPath: "circle(150% at 50% 100%)", ease: "none", scrollTrigger: { trigger: "#contato", start: "top bottom", end: "top 15%", scrub: true } });
+        if (!lite) gsap.fromTo("#contato", { clipPath: "circle(0% at 50% 100%)" }, { clipPath: "circle(150% at 50% 100%)", ease: "none", scrollTrigger: { trigger: "#contato", start: "top bottom", end: "top 15%", scrub: true } });
 
         // ---------------------------------------------- só com mouse: prévia de foto que segue o cursor nos serviços
         mm.add("(pointer: fine)", () => {
@@ -403,6 +419,8 @@ export default function Portfolio({
       {/* ======================================================= conteúdo com rolagem suave */}
       <div id="smooth-wrapper">
         <div id="smooth-content" className="paper overflow-x-clip">
+          {/* hero + sobre juntos: no celular o hero fica sticky só até o fim desta caixa */}
+          <div>
           {/* --------------------------------------------- hero: o mundo visto pelo visor da câmera dela */}
           <header id="topo" className="hero relative h-dvh min-h-[640px] overflow-hidden bg-slate-ink text-paper">
             <div className="hero-slides absolute inset-0">
@@ -411,6 +429,8 @@ export default function Portfolio({
                 <img
                   key={h.n}
                   src={XL(h.n)}
+                  srcSet={`${F(h.n)} 1200w, ${XL(h.n)} 2000w`}
+                  sizes="100vw"
                   alt={i === 0 ? "Ensaio fotográfico por Glória Eliza" : ""}
                   data-cap={h.cap}
                   loading={i === 0 ? "eager" : "lazy"}
@@ -497,6 +517,8 @@ export default function Portfolio({
             </dl>
           </div>
           </section>
+
+          </div>
 
           {/* --------------------------------------------- momentos: grid editorial assimétrico */}
           <section id="trabalhos" className="moments-wrap mx-auto max-w-[90rem] px-5 pb-32 sm:px-10">
