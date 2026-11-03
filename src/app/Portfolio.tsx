@@ -20,6 +20,8 @@ export type Favorite = { src: string; title: string; text: string };
 
 const INSTAGRAM = "gloriaelizaphoto";
 const IG_URL = `https://instagram.com/${INSTAGRAM}`;
+const WHATSAPP = "5585989358835";
+const WA_URL = (text: string) => `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(text)}`;
 const F = (n: string) => `/fotos/${n}.jpg`; // 1200px
 const S = (n: string) => `/fotos/${n}-sm.jpg`; // 600px, para miniaturas
 const XL = (n: string) => `/fotos/${n}-xl.jpg`; // 2000px, só para o hero em tela cheia
@@ -93,12 +95,12 @@ const DEFAULT_FILM: Moment[] = [
   { src: S("evento-louvor"), tag: "Evento", title: "Louvor" },
   { src: S("ensaio-noite-4"), tag: "Ensaio", title: "Noite" },
 ];const SERVICOS = [
-  { name: "Ensaio individual", price: "R$ 300", img: F("ensaio-jardim-2"), text: "Até 1 hora de ensaio externo, 20 fotos editadas, direção durante todo o ensaio e entrega digital em alta qualidade." },
-  { name: "Ensaio de casal", price: "R$ 400", img: F("casal-abraco"), text: "Até 1h30 de ensaio externo, 30 fotos editadas, direção e registros espontâneos dos dois." },
-  { name: "Pré-wedding", price: "R$ 550", img: F("pre-wedding-praia"), text: "Até 2 horas de ensaio e 50 fotos editadas para contar a história antes do grande dia." },
-  { name: "Aniversário", price: "R$ 600", img: F("quinze-anos"), text: "Até 2 horas de cobertura com fotos espontâneas e posadas dos principais momentos da festa." },
-  { name: "Casamento civil", price: "R$ 650", img: F("casamento-civil-1"), text: "Até 2 horas de cobertura da cerimônia, dos noivos e das fotos com familiares e amigos." },
-  { name: "Eventos", price: "a partir de R$ 700", img: F("evento-pregacao"), text: "Cobertura personalizada, com momentos espontâneos e fotos posadas quando necessário." },
+  { name: "Ensaio individual", price: "R$ 300", img: F("ensaio-jardim-2"), text: "Até 1 hora de ensaio externo, 20 fotos editadas, direção durante todo o ensaio e entrega digital em alta qualidade.", msg: "Oi, Glória! Vi seu site e quero agendar um ensaio individual. Pode me passar as datas disponíveis?" },
+  { name: "Ensaio de casal", price: "R$ 400", img: F("casal-abraco"), text: "Até 1h30 de ensaio externo, 30 fotos editadas, direção e registros espontâneos dos dois.", msg: "Oi, Glória! Vi seu site e quero agendar um ensaio de casal. Pode me passar as datas disponíveis?" },
+  { name: "Pré-wedding", price: "R$ 550", img: F("pre-wedding-praia"), text: "Até 2 horas de ensaio e 50 fotos editadas para contar a história antes do grande dia.", msg: "Oi, Glória! Vi seu site e quero fazer um pré-wedding. Pode me passar as datas disponíveis?" },
+  { name: "Aniversário", price: "R$ 600", img: F("quinze-anos"), text: "Até 2 horas de cobertura com fotos espontâneas e posadas dos principais momentos da festa.", msg: "Oi, Glória! Vi seu site e quero contratar a cobertura de um aniversário. Você tem disponibilidade na minha data?" },
+  { name: "Casamento civil", price: "R$ 650", img: F("casamento-civil-1"), text: "Até 2 horas de cobertura da cerimônia, dos noivos e das fotos com familiares e amigos.", msg: "Oi, Glória! Vi seu site e quero contratar a cobertura do meu casamento civil. Você tem disponibilidade na minha data?" },
+  { name: "Eventos", price: "a partir de R$ 700", img: F("evento-pregacao"), text: "Cobertura personalizada, com momentos espontâneos e fotos posadas quando necessário.", msg: "Oi, Glória! Vi seu site e quero um orçamento para a cobertura de um evento. Você tem disponibilidade na minha data?" },
 ];
 const VALORES = [
   ["Emoção", "Fotografias que despertam sentimentos."],
@@ -267,24 +269,22 @@ export default function Portfolio({
         // ---------------------------------------------- mergulho na câmera (fixado, 3 telas de scroll)
         const R = () => Math.min(innerHeight * 0.22, innerWidth * 0.3);
         gsap.set(".cam-body", { transformOrigin: "50% 56.25%" });
-        // celular: a câmera aparece inteira e parada; ampliar 9× estoura a memória gráfica e quebra a pintura
-        if (lite) {
-          gsap.set(".cam-glass-text", { autoAlpha: 0 });
-          gsap.from(".cam-rig", { scale: 0.8, rotate: -6, duration: 1.2, ease: "power3.out", scrollTrigger: { trigger: ".cam", start: "top 70%" } });
-        } else gsap
-          .timeline({ defaults: { ease: "none" }, scrollTrigger: { trigger: ".cam", start: "top top", end: "+=300%", pin: true, scrub: true, invalidateOnRefresh: true } })
+        // celular: fixa por CSS (sticky) e amplia bem menos, porque 9× estoura a memória gráfica; quem cobre a tela é o recorte do vidro
+        const zoom = (desktop: number, celular: number) => (lite ? celular : desktop);
+        gsap
+          .timeline({ defaults: { ease: "none" }, scrollTrigger: lite ? { trigger: ".cam-track", start: "top top", end: "bottom bottom", scrub: true, invalidateOnRefresh: true } : { trigger: ".cam", start: "top top", end: "+=300%", pin: true, scrub: true, invalidateOnRefresh: true } })
           .from(".cam-rig", { scale: 0.7, rotate: -8, yPercent: 8, duration: 0.18, ease: "power2.out" })
           .to(".cam-intro", { autoAlpha: 0, y: -40, duration: 0.12 }, 0.14)
           .to(".cam-ring-b", { rotate: 120, duration: 0.3 }, 0.05)
-          .to(".cam-body", { scale: 9, duration: 0.55, ease: "power2.in" }, 0.25)
-          .to(".cam-body", { autoAlpha: 0, duration: 0.1 }, 0.7)
-          .to(".cam-ring-a", { scale: 8, duration: 0.55, ease: "power2.in" }, 0.3)
-          .to(".cam-ring-b", { scale: 6.5, rotate: 300, duration: 0.55, ease: "power2.in" }, 0.33)
-          .to(".cam-ring-c", { scale: 5, rotate: -140, duration: 0.55, ease: "power2.in" }, 0.36)
-          .to(".cam-blades", { scale: 7, rotate: 90, duration: 0.5, ease: "power2.in" }, 0.4)
-          .to(".cam-fx", { scale: 4, autoAlpha: 0, duration: 0.4, ease: "power2.in" }, 0.4)
+          .to(".cam-body", { scale: zoom(9, 2.6), duration: 0.55, ease: "power2.in" }, 0.25)
+          .to(".cam-body", { autoAlpha: 0, duration: 0.1 }, zoom(0.7, 0.9))
+          .to(".cam-ring-a", { scale: zoom(8, 2.6), duration: 0.55, ease: "power2.in" }, 0.3)
+          .to(".cam-ring-b", { scale: zoom(6.5, 2.4), rotate: 300, duration: 0.55, ease: "power2.in" }, 0.33)
+          .to(".cam-ring-c", { scale: zoom(5, 2.2), rotate: -140, duration: 0.55, ease: "power2.in" }, 0.36)
+          .to(".cam-blades", { scale: zoom(7, 2.4), rotate: 90, duration: 0.5, ease: "power2.in" }, 0.4)
+          .to(".cam-fx", { scale: zoom(4, 1.8), autoAlpha: 0, duration: 0.4, ease: "power2.in" }, 0.4)
           .fromTo(".cam-glass", { clipPath: () => `circle(${R() * 0.64}px at 50% 50%)` }, { clipPath: () => `circle(${Math.hypot(innerWidth, innerHeight) / 2 + 20}px at 50% 50%)`, duration: 0.45, ease: "power3.in" }, 0.45)
-          .to([".cam-ring-a", ".cam-ring-b", ".cam-ring-c", ".cam-blades"], { autoAlpha: 0, duration: 0.08 }, 0.85)
+          .to([".cam-ring-a", ".cam-ring-b", ".cam-ring-c", ".cam-blades"], { autoAlpha: 0, duration: 0.08 }, zoom(0.85, 0.7))
           .fromTo(".cam-glass-text", { scale: 0.35, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 0.25, ease: "power2.out" }, 0.75)
           .to(".cam-flash", { opacity: 0.55, duration: 0.03 }, 0.86)
           .to(".cam-flash", { opacity: 0, duration: 0.08 }, 0.89);
@@ -339,7 +339,7 @@ export default function Portfolio({
         filmSec.addEventListener("pointermove", tilt);
 
         // ---------------------------------------------- citação: moldura pequena se expande até tela cheia (fixada)
-        if (!lite) gsap.timeline({ scrollTrigger: { trigger: ".expand", start: "top top", end: "+=140%", pin: true, scrub: true } })
+        gsap.timeline({ scrollTrigger: lite ? { trigger: ".expand-track", start: "top top", end: "bottom bottom", scrub: true } : { trigger: ".expand", start: "top top", end: "+=140%", pin: true, scrub: true } })
           .fromTo(".expand-frame", { clipPath: "inset(20% 34% 20% 34%)" }, { clipPath: "inset(0% 0% 0% 0%)", ease: "none" })
           .fromTo(".expand-frame img", { scale: 1.4 }, { scale: 1, ease: "none" }, "<")
           .from(".expand-title", { autoAlpha: 0, yPercent: 30, ease: "none" }, "<0.3");
@@ -543,7 +543,7 @@ export default function Portfolio({
           </section>
 
           {/* --------------------------------------------- mergulho na câmera → favoritos */}
-          <CameraDive />
+          <div className="cam-track"><CameraDive /></div>
 
           <section className="relative">
             <div className="fav-wrap slate-bg relative text-paper">
@@ -587,6 +587,7 @@ export default function Portfolio({
           <FilmRoll photos={filme} />
 
           {/* --------------------------------------------- citação que se expande */}
+          <div className="expand-track">
           <section className="expand relative h-dvh overflow-hidden">
             <div className="expand-frame absolute inset-0 bg-slate-ink">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -596,6 +597,7 @@ export default function Portfolio({
               <h2 className="expand-title max-w-5xl font-display text-[clamp(2.6rem,7vw,6.5rem)] leading-[1]">{historia.title}</h2>
             </div>
           </section>
+          </div>
 
           {/* --------------------------------------------- serviços: lista tipográfica com prévia de foto */}
           <section id="servicos" className="mx-auto max-w-[90rem] px-5 py-28 sm:px-10 md:py-40">
@@ -612,6 +614,7 @@ export default function Portfolio({
                     <h3 className="font-display text-3xl text-slate-ink transition-transform duration-500 group-hover:translate-x-3 sm:text-4xl">{s.name}</h3>
                     <p className="self-end text-right font-display text-2xl text-slate-ink sm:text-3xl">{s.price}</p>
                     <p className="col-span-2 max-w-xl text-sm text-slate-deep/80">{s.text}</p>
+                    <a href={WA_URL(s.msg)} target="_blank" rel="noreferrer" className="col-span-2 mt-2 justify-self-start border-b border-slate-ink/40 pb-0.5 text-sm text-slate-ink transition-colors hover:border-slate-ink">Reservar minha data</a>
                   </li>
                 ))}
               </ul>
@@ -625,8 +628,11 @@ export default function Portfolio({
               <div className="mx-auto max-w-[90rem]">
                 <h2 className="split max-w-5xl font-display text-[clamp(3rem,8vw,8rem)] leading-[0.95] text-slate-ink">Vamos eternizar a sua história?</h2>
                 <div className="mt-14 flex flex-wrap items-end justify-between gap-8">
-                  <p className="max-w-md text-lg text-slate-deep">Me chame no Instagram para consultar datas, tirar dúvidas e montar o ensaio do seu jeito.</p>
-                  <a href={IG_URL} className="bg-slate-ink px-8 py-5 text-paper transition-colors hover:bg-slate-deep">Falar comigo no Instagram</a>
+                  <p className="max-w-md text-lg text-slate-deep">Me chame no WhatsApp ou no Instagram para consultar datas, tirar dúvidas e montar o ensaio do seu jeito.</p>
+                  <div className="flex flex-wrap items-center gap-6">
+                    <a href={WA_URL("Oi, Glória! Vi seu site e queria saber mais sobre os seus serviços.")} target="_blank" rel="noreferrer" className="bg-slate-ink px-8 py-5 text-paper transition-colors hover:bg-slate-deep">WhatsApp (85) 98935-8835</a>
+                    <a href={IG_URL} className="border-b border-slate-ink pb-1 text-slate-ink">Instagram</a>
+                  </div>
                 </div>
               </div>
             </section>
@@ -649,6 +655,7 @@ export default function Portfolio({
               </div>
               <div className="flex flex-wrap gap-x-8 gap-y-3 text-sm text-paper/75">
                 {NAV.map(([l, h]) => <a key={h} href={h} className="hover:text-paper">{l}</a>)}
+                <a href={WA_URL("Oi, Glória! Vi seu site e queria saber mais sobre os seus serviços.")} target="_blank" rel="noreferrer" className="hover:text-paper">WhatsApp</a>
                 <a href={IG_URL} className="hover:text-paper">@{INSTAGRAM}</a>
                 <Link href="/admin" className="hover:text-paper">Área do cliente</Link>
               </div>

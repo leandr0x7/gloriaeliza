@@ -89,6 +89,8 @@ body {
   .nav { backdrop-filter: none !important; }
   .hero { position: sticky; top: 0; height: 100svh; }
   .hero-iris, .film-bg { display: none; }
-  .cam { height: 75svh; }
-  .expand { height: 70svh; }
+  .cam-track { height: 300svh; }
+  .cam { position: sticky; top: 0; height: 100svh; }
+  .expand-track { height: 220svh; }
+  .expand { position: sticky; top: 0; height: 100svh; }
 }
