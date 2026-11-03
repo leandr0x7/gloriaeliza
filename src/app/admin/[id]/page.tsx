@@ -20,11 +20,13 @@ type Album = {
   amount_paid_cents: number | null;
   originals_token: string | null;
 };
-type Photo = { id: string; number: number; file_name: string; storage_path: string; preview_path: string; is_selected: boolean; url?: string };
+type Photo = { id: string; number: number; file_name: string; storage_path: string; edited_path: string | null; preview_path: string; is_selected: boolean; url?: string; editedUrl?: string };
 
 const WATERMARK = process.env.NEXT_PUBLIC_STUDIO_NAME ?? "Glória Eliza";
 const PARALLEL = 3;
-const baseName = (f: string) => f.replace(/\.[^.]+$/, "").toLowerCase();
+// O ZIP das escolhidas nomeia "007 - IMG_0001.jpg": o editor pode devolver assim ou só "IMG_0001.jpg".
+const baseName = (f: string) => f.replace(/\.[^.]+$/, "").replace(/^\d+\s*-\s*/, "").toLowerCase();
+const leadingNumber = (f: string) => Number(f.match(/^(\d+)\s*-/)?.[1]);
 
 export default function SessaoPage({ params }: PageProps<"/admin/[id]">) {
   const { id } = use(params);
@@ -40,7 +42,7 @@ export default function SessaoPage({ params }: PageProps<"/admin/[id]">) {
   const load = useCallback(async () => {
     const { data } = await supabase
       .from("albums")
-      .select("id, client_name, url_slug, included_photos, extra_price_cents, status, delivered_at, amount_paid_cents, originals_token, photos(id, number, file_name, storage_path, preview_path, is_selected)")
+      .select("id, client_name, url_slug, included_photos, extra_price_cents, status, delivered_at, amount_paid_cents, originals_token, photos(id, number, file_name, storage_path, edited_path, preview_path, is_selected)")
       .eq("id", id)
       .order("number", { referencedTable: "photos" })
       .single();
@@ -49,8 +51,11 @@ export default function SessaoPage({ params }: PageProps<"/admin/[id]">) {
     const { data: urls } = photos.length
       ? await supabase.storage.from("previews").createSignedUrls(photos.map((p) => p.preview_path), 3600)
       : { data: [] };
+    const editedPaths = photos.flatMap((p) => p.edited_path ?? []);
+    const { data: editedUrls } = editedPaths.length ? await supabase.storage.from("originals").createSignedUrls(editedPaths, 3600) : { data: [] };
+    const editedUrl = new Map(editedUrls?.map((u) => [u.path, u.signedUrl]));
     setAlbum(a as Album);
-    setPhotos(photos.map((p, i) => ({ ...p, url: urls?.[i]?.signedUrl ?? undefined })));
+    setPhotos(photos.map((p, i) => ({ ...p, url: urls?.[i]?.signedUrl ?? undefined, editedUrl: editedUrl.get(p.edited_path ?? "") ?? undefined })));
 
     // Depois que o cliente envia a seleção: as escolhidas sem marca d'água.
     const chosen = a.status === "aguardando_selecao" ? [] : photos.filter((p) => p.is_selected);
@@ -104,30 +109,39 @@ export default function SessaoPage({ params }: PageProps<"/admin/[id]">) {
     await load();
   }
 
-  // Versões editadas: troca o arquivo que o cliente vai baixar, casando pelo nome do arquivo.
-  async function uploadEdited(files: FileList) {
-    const byName = new Map(photos.filter((p) => p.is_selected).map((p) => [baseName(p.file_name), p]));
-    const unmatched: string[] = [];
-    let done = 0;
-    setNote("Enviando as fotos editadas…");
-    for (const file of files) {
-      const photo = byName.get(baseName(file.name));
-      if (!photo) {
-        unmatched.push(file.name);
-        continue;
-      }
-      const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
-      const path = `${id}/${photo.id}-editada-${Date.now()}.${ext}`;
-      const up = await supabase.storage.from("originals").upload(path, file, { contentType: file.type });
-      if (up.error) {
-        unmatched.push(file.name);
-        continue;
-      }
-      await supabase.from("photos").update({ storage_path: path }).eq("id", photo.id);
-      await supabase.storage.from("originals").remove([photo.storage_path]);
-      done++;
+  // Foto editada: é o único arquivo que o cliente recebe. O original continua guardado.
+  async function attachEdited(photo: Photo, file: File) {
+    const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
+    const path = `${id}/${photo.id}-editada-${crypto.randomUUID()}.${ext}`;
+    const up = await supabase.storage.from("originals").upload(path, file, { contentType: file.type });
+    if (up.error) return false;
+    const { error } = await supabase.from("photos").update({ edited_path: path }).eq("id", photo.id);
+    if (error) {
+      await supabase.storage.from("originals").remove([path]);
+      return false;
     }
-    setNote(`${done} ${done === 1 ? "foto atualizada" : "fotos atualizadas"}.${unmatched.length ? ` Sem correspondência entre as escolhidas: ${unmatched.join(", ")}. O nome do arquivo precisa ser igual ao original.` : ""}`);
+    if (photo.edited_path && photo.edited_path !== photo.storage_path) await supabase.storage.from("originals").remove([photo.edited_path]);
+    return true;
+  }
+
+  async function uploadEdited(files: File[]) {
+    const selected = photos.filter((p) => p.is_selected);
+    const byName = new Map(selected.map((p) => [baseName(p.file_name), p]));
+    const failed: string[] = [];
+    let done = 0;
+    for (const file of files) {
+      setNote(`Enviando ${done + failed.length + 1} de ${files.length}…`);
+      const photo = byName.get(baseName(file.name)) ?? selected.find((p) => p.number === leadingNumber(file.name));
+      if (photo && (await attachEdited(photo, file))) done++;
+      else failed.push(file.name);
+    }
+    setNote(`${done} ${done === 1 ? "foto anexada" : "fotos anexadas"}.${failed.length ? ` Não anexadas: ${failed.join(", ")}. Use o botão Anexar na foto certa.` : ""}`);
+    await load();
+  }
+
+  async function uploadOne(photo: Photo, file: File) {
+    setNote(`Enviando a foto Nº ${num(photo.number)}…`);
+    setNote((await attachEdited(photo, file)) ? `Foto Nº ${num(photo.number)} anexada.` : `Não foi possível enviar a foto Nº ${num(photo.number)}. Tente novamente.`);
     await load();
   }
 
@@ -146,7 +160,7 @@ export default function SessaoPage({ params }: PageProps<"/admin/[id]">) {
 
   async function removePhoto(p: Photo) {
     if (!confirm(`Excluir a foto Nº ${num(p.number)} (${p.file_name})?`)) return;
-    await supabase.storage.from("originals").remove([p.storage_path]);
+    await supabase.storage.from("originals").remove([p.storage_path, ...(p.edited_path ? [p.edited_path] : [])]);
     await supabase.storage.from("previews").remove([p.preview_path]);
     await supabase.from("photos").delete().eq("id", p.id);
     load();
@@ -154,7 +168,7 @@ export default function SessaoPage({ params }: PageProps<"/admin/[id]">) {
 
   async function removeAlbum() {
     if (!album || !confirm(`Excluir a sessão de ${album.client_name} e todas as fotos? Não dá para desfazer.`)) return;
-    await supabase.storage.from("originals").remove(photos.map((p) => p.storage_path));
+    await supabase.storage.from("originals").remove(photos.flatMap((p) => [p.storage_path, ...(p.edited_path ? [p.edited_path] : [])]));
     await supabase.storage.from("previews").remove(photos.map((p) => p.preview_path));
     await supabase.from("albums").delete().eq("id", id);
     router.push("/admin");
@@ -179,6 +193,7 @@ export default function SessaoPage({ params }: PageProps<"/admin/[id]">) {
   const whatsapp = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`;
   const inviteText = `Oi, ${album.client_name}! Suas fotos estão prontas para você escolher 📸\nSeu pacote inclui ${album.included_photos} fotos. É só abrir esta galeria privada:\n${link}`;
   const shown = onlyChosen ? chosen : photos;
+  const missing = chosen.filter((p) => !p.edited_path).length;
 
   return (
     <div>
@@ -209,7 +224,7 @@ export default function SessaoPage({ params }: PageProps<"/admin/[id]">) {
         {!open && (
           <>
             {album.status === "aguardando_pagamento" && <p className="mt-2 text-paper/80">{extras} além do pacote. Quando receber, marque aqui para seguir para a edição.</p>}
-            {editing && <p className="mt-2 max-w-2xl text-paper/80">Edite as fotos abaixo. Se quiser trocar os arquivos pelos tratados, envie com o mesmo nome do original. Ao liberar, o cliente baixa pelo mesmo link.</p>}
+            {editing && <p className="mt-2 max-w-2xl text-paper/80">{missing ? `Anexe as fotos editadas abaixo. Faltam ${missing} de ${chosen.length}.` : "Todas as fotos editadas foram anexadas. Ao liberar, o cliente baixa essas fotos pelo mesmo link."}</p>}
             {album.delivered_at && <p className="mt-2 text-paper/80">Liberadas em {new Date(album.delivered_at).toLocaleDateString("pt-BR")}. O cliente baixa pelo mesmo link.</p>}
 
             <ol className="mt-5 flex flex-wrap gap-x-3 gap-y-1 text-sm tabular-nums">
@@ -225,11 +240,7 @@ export default function SessaoPage({ params }: PageProps<"/admin/[id]">) {
               )}
               {editing && (
                 <>
-                  <button onClick={() => confirm(`Liberar o download das ${chosen.length} fotos para ${album.client_name}?`) && update({ delivered_at: new Date().toISOString() })} className="bg-paper px-5 py-3 text-sm text-slate-ink hover:bg-white">Liberar download</button>
-                  <label className="btn-ghost cursor-pointer">
-                    Enviar fotos editadas
-                    <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => e.target.files?.length && uploadEdited(e.target.files).finally(() => (e.target.value = ""))} />
-                  </label>
+                  <button disabled={missing > 0} onClick={() => confirm(`Liberar o download das ${chosen.length} fotos editadas para ${album.client_name}?`) && update({ delivered_at: new Date().toISOString() })} className="bg-paper px-5 py-3 text-sm text-slate-ink hover:bg-white disabled:cursor-not-allowed disabled:opacity-50">Liberar download</button>
                 </>
               )}
               {album.delivered_at && (
@@ -246,11 +257,48 @@ export default function SessaoPage({ params }: PageProps<"/admin/[id]">) {
         {note && <p role="status" className="mt-4 text-sm">{note}</p>}
       </section>
 
+      {/* entrega: só o que for anexado aqui chega ao cliente */}
+      {(editing || album.delivered_at) && (
+        <section className="mt-12 border-b border-slate-ink/15 pb-12">
+          <h2 className="font-display text-4xl">Fotos editadas para o cliente</h2>
+          <p className="mt-2 mb-5 max-w-2xl text-slate-deep">{chosen.length - missing} de {chosen.length} anexadas. O link e o ZIP do cliente usam somente estas fotos. Envie com o mesmo nome do original para encontrar a foto sozinho, ou use Anexar em cada uma.</p>
+          <label
+            className="flex cursor-pointer items-center justify-center gap-3 border border-dashed border-slate-ink/40 px-6 py-8 text-center transition-colors hover:border-slate-ink"
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              if (e.dataTransfer.files.length) uploadEdited([...e.dataTransfer.files]);
+            }}
+          >
+            <Upload className="size-5 shrink-0" strokeWidth={1.25} />
+            <span>Arraste as fotos editadas aqui ou clique para escolher</span>
+            <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => e.target.files?.length && uploadEdited([...e.target.files]).finally(() => (e.target.value = ""))} />
+          </label>
+          <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {chosen.map((p) => (
+              <li key={p.id}>
+                <div className="aspect-[4/5] overflow-hidden bg-paper-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {(p.editedUrl ?? p.url) && <img src={p.editedUrl ?? p.url} alt={p.file_name} loading="lazy" decoding="async" className={`h-full w-full object-cover ${p.editedUrl ? "" : "opacity-40"}`} />}
+                </div>
+                <div className="mt-1.5 flex items-baseline justify-between gap-2 text-sm">
+                  <span className="min-w-0 truncate" title={p.file_name}><span className="tabular-nums">{num(p.number)}</span> <span className="text-slate-deep/70">{p.edited_path ? "Editada" : "Falta"}</span></span>
+                  <label className="shrink-0 cursor-pointer underline underline-offset-4">
+                    {p.edited_path ? "Trocar" : "Anexar"}
+                    <input type="file" accept="image/*" aria-label={`Anexar a foto editada Nº ${num(p.number)}`} className="sr-only" onChange={(e) => e.target.files?.[0] && uploadOne(p, e.target.files[0]).finally(() => (e.target.value = ""))} />
+                  </label>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {/* escolhidas, sem marca d'água, com link privado */}
       {originals.length > 0 && (
         <section className="mt-12 border-b border-slate-ink/15 pb-12">
-          <h2 className="font-display text-4xl">Escolhidas, sem marca d&apos;água</h2>
-          <p className="mt-2 mb-5 max-w-2xl text-slate-deep">Só você vê aqui. Para mandar a um editor ou guardar no Drive, baixe todas ou gere um link privado.</p>
+          <h2 className="font-display text-4xl">Originais das escolhidas, para editar</h2>
+          <p className="mt-2 mb-5 max-w-2xl text-slate-deep">Arquivos sem edição, que o cliente não recebe. Para mandar a um editor ou guardar no Drive, baixe todas ou gere um link privado.</p>
           <div className="mb-5 flex flex-wrap items-center gap-3 text-sm">
             {album.originals_token ? (
               <>

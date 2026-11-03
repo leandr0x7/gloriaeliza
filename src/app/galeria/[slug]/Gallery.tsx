@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Download } from "lucide-react";
+import { Check } from "lucide-react";
 import { brl, num, type AlbumStatus } from "@/lib/format";
 import Lightbox from "../../Lightbox";
 import { reopenSelection, setSelected, submitSelection } from "./actions";
@@ -22,13 +22,11 @@ type Props = {
   included: number;
   extraPriceCents: number;
   status: AlbumStatus;
-  delivered: boolean;
   justPaid: boolean;
   photos: Photo[];
-  downloads: { id: string; url: string }[];
 };
 
-export default function Gallery({ slug, clientName, included, extraPriceCents, status, delivered, justPaid, photos, downloads }: Props) {
+export default function Gallery({ slug, clientName, included, extraPriceCents, status, justPaid, photos }: Props) {
   const router = useRouter();
   const [selected, setSel] = useState(() => new Set(photos.filter((p) => p.selected).map((p) => p.id)));
   const [pending, setPending] = useState(0);
@@ -42,7 +40,6 @@ export default function Gallery({ slug, clientName, included, extraPriceCents, s
   const count = selected.size;
   const extras = Math.max(0, count - included);
   const extraTotal = extras * extraPriceCents;
-  const downloadUrl = new Map(downloads.map((d) => [d.id, d.url]));
   const visible = !open || onlySelected ? photos.filter((p) => selected.has(p.id)) : photos;
   const chosenNumbers = photos.filter((p) => selected.has(p.id)).map((p) => num(p.number)).join(", ");
   const firstName = clientName.split(" ")[0];
@@ -93,9 +90,7 @@ export default function Gallery({ slug, clientName, included, extraPriceCents, s
     setBusy(false);
   }
 
-  const intro = delivered
-    ? "Suas fotos estão prontas. Toque em Baixar em cada uma para salvar em alta qualidade."
-    : status === "aguardando_pagamento"
+  const intro = status === "aguardando_pagamento"
       ? `Recebi sua seleção. ${extras === 1 ? "Uma foto ficou" : `${extras} fotos ficaram`} além do pacote (${brl(extraTotal)}). Vamos combinar o pagamento para eu começar a editar?`
       : !open
         ? "Recebi sua seleção! Agora vou tratar cada foto com carinho. Você recebe um aviso em até 10 dias úteis, e o download aparece aqui nesta mesma página."
@@ -128,7 +123,6 @@ export default function Gallery({ slug, clientName, included, extraPriceCents, s
       <main className="mx-auto max-w-[90rem] columns-2 gap-3 px-5 sm:px-10 md:columns-3 md:gap-4 xl:columns-4">
         {visible.map((p, i) => {
           const sel = selected.has(p.id);
-          const dl = downloadUrl.get(p.id);
           return (
             <div key={p.id} className="relative mb-3 break-inside-avoid md:mb-4">
               <div className="relative overflow-hidden bg-paper-2" style={{ aspectRatio: `${p.width} / ${p.height}` }}>
@@ -161,11 +155,6 @@ export default function Gallery({ slug, clientName, included, extraPriceCents, s
                   </button>
                 )}
               </div>
-              {dl && (
-                <a href={dl} className="mt-2 flex items-center gap-2 text-sm text-slate-ink underline-offset-4 hover:underline">
-                  <Download className="size-4" strokeWidth={1.5} /> Baixar
-                </a>
-              )}
             </div>
           );
         })}
@@ -198,8 +187,7 @@ export default function Gallery({ slug, clientName, included, extraPriceCents, s
       )}
 
       {/* ---------------------------------------------------------- barra fixa */}
-      {!delivered && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-ink/15 bg-paper/95 backdrop-blur-md">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-ink/15 bg-paper/95 backdrop-blur-md">
           <div className="mx-auto flex max-w-[90rem] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4 sm:px-10">
             <div aria-live="polite" className="min-w-0">
               <p className="text-lg leading-snug">
@@ -231,7 +219,6 @@ export default function Gallery({ slug, clientName, included, extraPriceCents, s
             )}
           </div>
         </div>
-      )}
     </div>
   );
 }

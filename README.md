@@ -76,7 +76,7 @@ O bloqueio de clique direito, arrastar e atalhos (PrintScreen, Cmd+Shift+3/4/5, 
 
 1. Cliente abre o link e escolhe. Dentro do pacote: `selecionado`. Com fotos extras: `aguardando_pagamento`.
 2. A fotógrafa combina o pagamento e marca como pago no painel (`pago`). O pagamento online só entra com `NEXT_PUBLIC_CHECKOUT=stripe` e as Edge Functions publicadas.
-3. Ela edita, opcionalmente envia as versões tratadas (mesmo nome de arquivo) e libera o download (`delivered_at`). Antes disso, o link dos arquivos nem chega ao navegador do cliente.
+3. Ela edita, anexa as versões tratadas no painel (`edited_path`) e libera o download (`delivered_at`), que exige todas anexadas. O link e o ZIP do cliente usam só essas fotos; os originais continuam guardados.
 
 ## Painel (/admin)
 

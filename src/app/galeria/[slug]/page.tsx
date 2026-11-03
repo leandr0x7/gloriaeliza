@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { db, SLUG_RE } from "@/lib/supabase-server";
-import { downloadName } from "@/lib/format";
+import { downloadName, fileWithExt } from "@/lib/format";
+import OriginalsGrid from "../../OriginalsGrid";
 import Gallery from "./Gallery";
 
 export const metadata: Metadata = { title: "Sua galeria", robots: { index: false, follow: false } };
@@ -14,22 +15,36 @@ export default async function Page({ params, searchParams }: PageProps<"/galeria
 
   const { data: album } = await db
     .from("albums")
-    .select("id, client_name, included_photos, extra_price_cents, status, delivered_at, photos(id, number, file_name, preview_path, storage_path, width, height, blur_data, is_selected)")
+    .select("id, client_name, included_photos, extra_price_cents, status, delivered_at, photos(id, number, file_name, preview_path, edited_path, width, height, blur_data, is_selected)")
     .eq("url_slug", slug)
     .order("number", { referencedTable: "photos" })
     .maybeSingle();
   if (!album) notFound();
 
   const photos = album.photos;
+
+  // Entregue: o cliente recebe só as fotos editadas anexadas no painel. Antes disso, nem a URL chega ao navegador.
+  if (album.delivered_at) {
+    const edited = photos.flatMap((p) => (p.is_selected && p.edited_path ? [{ ...p, path: p.edited_path }] : []));
+    const { data: view } = edited.length ? await db.storage.from("originals").createSignedUrls(edited.map((p) => p.path), URL_TTL) : { data: [] };
+    const download = await Promise.all(edited.map((p) => db.storage.from("originals").createSignedUrl(p.path, URL_TTL, { download: downloadName(p.number, p.file_name, p.path) })));
+    return (
+      <div className="paper min-h-dvh px-5 py-8 text-slate-ink sm:px-10">
+        <div className="mx-auto max-w-[90rem]">
+          <p className="font-display text-xl">Glória Eliza</p>
+          <h1 className="mt-14 font-display text-[clamp(3rem,9vw,7rem)] leading-[0.98]">Olá, {album.client_name.split(" ")[0]}</h1>
+          <p className="mt-5 mb-8 max-w-xl text-lg leading-relaxed text-slate-deep">Suas fotos estão prontas. Baixe todas de uma vez em ZIP ou escolha uma a uma, em alta qualidade.</p>
+          <OriginalsGrid
+            zipName={`${album.client_name} - Glória Eliza`}
+            photos={edited.map((p, i) => ({ id: p.id, number: p.number, name: fileWithExt(p.file_name, p.path), view: view?.[i]?.signedUrl ?? "", download: download[i].data?.signedUrl ?? "" }))}
+          />
+        </div>
+      </div>
+    );
+  }
   const { data: previews } = photos.length
     ? await db.storage.from("previews").createSignedUrls(photos.map((p) => p.preview_path), URL_TTL)
     : { data: [] };
-
-  // Arquivos em alta só depois que a fotógrafa libera (já tratados). Até lá, nem a URL chega ao navegador.
-  const chosen = photos.filter((p) => p.is_selected);
-  const originals = album.delivered_at
-    ? await Promise.all(chosen.map((p) => db.storage.from("originals").createSignedUrl(p.storage_path, URL_TTL, { download: downloadName(p.number, p.file_name, p.storage_path) })))
-    : [];
 
   return (
     <Gallery
@@ -38,7 +53,6 @@ export default async function Page({ params, searchParams }: PageProps<"/galeria
       included={album.included_photos}
       extraPriceCents={album.extra_price_cents}
       status={album.status}
-      delivered={!!album.delivered_at}
       justPaid={(await searchParams).pago === "1"}
       photos={photos.map((p, i) => ({
         id: p.id,
@@ -49,7 +63,6 @@ export default async function Page({ params, searchParams }: PageProps<"/galeria
         blur: p.blur_data,
         selected: p.is_selected,
       }))}
-      downloads={originals.map((o, i) => ({ id: chosen[i].id, url: o.data?.signedUrl ?? "" }))}
     />
   );
 }
