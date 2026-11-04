@@ -3,14 +3,13 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
-import { brl, num, type AlbumStatus } from "@/lib/format";
+import { brl, num, whatsappGloria, type AlbumStatus } from "@/lib/format";
 import Lightbox from "../../Lightbox";
 import { reopenSelection, setSelected, submitSelection } from "./actions";
 
 // GIF 1×1 transparente: é isto que o "Salvar imagem como" apanha.
 const PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 const STUDIO = "Glória Eliza";
-const CONTACT = "https://ig.me/m/gloriaelizaphoto";
 // Pagamento online das extras (Edge Function + Stripe) só com a chave ligada; sem ela, a fotógrafa combina e marca no painel.
 const STRIPE = process.env.NEXT_PUBLIC_CHECKOUT === "stripe";
 
@@ -96,6 +95,7 @@ export default function Gallery({ slug, clientName, included, extraPriceCents, s
         ? "Recebi sua seleção! Agora vou tratar cada foto com carinho. Você recebe um aviso em até 10 dias úteis, e o download aparece aqui nesta mesma página."
         : `Seu pacote inclui ${included} fotos. Toque numa foto para ver em tela cheia e marque o círculo nas que você quer.`;
 
+  const budgetLink = whatsappGloria(`Oi, Glória! Aqui é ${clientName}. Escolhi ${count} ${count === 1 ? "foto" : "fotos"} na minha galeria e queria falar sobre o orçamento${extras ? ` das ${extras} extras (${brl(extraTotal)})` : ""}.`);
   const current = zoomed === null ? null : visible[Math.min(zoomed, visible.length - 1)];
 
   return (
@@ -104,6 +104,7 @@ export default function Gallery({ slug, clientName, included, extraPriceCents, s
         <p className="font-display text-xl">{STUDIO}</p>
         <h1 className="mt-14 font-display text-[clamp(3rem,9vw,7rem)] leading-[0.98]">Olá, {firstName}</h1>
         <p className="mt-5 max-w-xl text-lg leading-relaxed text-slate-deep">{intro}</p>
+        <a href={budgetLink} target="_blank" rel="noreferrer" className="mt-4 inline-block border-b border-slate-ink/40 pb-0.5 text-sm hover:border-slate-ink">Falar sobre orçamento no WhatsApp</a>
         {open && (
           <div className="mt-8 flex gap-6 text-sm" role="group" aria-label="Filtrar fotos">
             {[false, true].map((only) => (
@@ -212,7 +213,7 @@ export default function Gallery({ slug, clientName, included, extraPriceCents, s
                     <button onClick={() => reopenSelection(slug)} className="btn-ghost max-sm:flex-1">Alterar seleção</button>
                     {STRIPE
                       ? <button onClick={finalize} disabled={busy} className="btn max-sm:flex-1">{busy ? "Processando…" : `Pagar ${brl(extraTotal)}`}</button>
-                      : <a href={CONTACT} target="_blank" rel="noreferrer" className="btn max-sm:flex-1">Combinar pagamento</a>}
+                      : <a href={budgetLink} target="_blank" rel="noreferrer" className="btn max-sm:flex-1">Combinar pagamento</a>}
                   </>
                 )}
               </div>

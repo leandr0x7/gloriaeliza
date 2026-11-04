@@ -11,6 +11,7 @@ import CameraDive from "./CameraDive";
 import FilmRoll from "./FilmRoll";
 import Coverflow from "./Coverflow";
 import Lightbox, { type Shot } from "./Lightbox";
+import { whatsappGloria as WA_URL } from "@/lib/format";
 
 gsap.registerPlugin(useGSAP, ScrollTrigger, ScrollSmoother, SplitText);
 
@@ -20,8 +21,7 @@ export type Favorite = { src: string; title: string; text: string };
 
 const INSTAGRAM = "gloriaelizaphoto";
 const IG_URL = `https://instagram.com/${INSTAGRAM}`;
-const WHATSAPP = "5585989358835";
-const WA_URL = (text: string) => `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(text)}`;
+const WA_ORCAMENTO = WA_URL("Oi, Glória! Vim pela área do cliente do site e queria falar sobre um orçamento.");
 const F = (n: string) => `/fotos/${n}.jpg`; // 1200px
 const S = (n: string) => `/fotos/${n}-sm.jpg`; // 600px, para miniaturas
 const XL = (n: string) => `/fotos/${n}-xl.jpg`; // 2000px, só para o hero em tela cheia
@@ -121,7 +121,7 @@ const MOMENT_LAYOUT = [
   { col: "lg:col-span-3 lg:col-start-1 lg:mt-10", ratio: "aspect-[3/4]" },
   { col: "lg:col-span-4 lg:col-start-5 lg:-mt-24", ratio: "aspect-[4/5]" },
   { col: "lg:col-span-3 lg:col-start-10 lg:mt-16", ratio: "aspect-[2/3]" },
-  { col: "lg:col-span-5 lg:col-start-3 lg:-mt-6", ratio: "aspect-[5/4]" },
+  { col: "lg:col-span-5 lg:col-start-3 lg:-mt-6", ratio: "aspect-[5/4]", pos: "50% 8%" }, // quadro horizontal: retrato vertical sobe para não cortar o rosto
 ];
 
 // ================================================================ página
@@ -410,7 +410,7 @@ export default function Portfolio({
             ))}
           </div>
           <div className="flex items-center gap-6 text-sm">
-            <Link href="/admin" className="opacity-75 hover:opacity-100 max-sm:hidden">Área do cliente</Link>
+            <a href={WA_ORCAMENTO} target="_blank" rel="noreferrer" className="opacity-75 hover:opacity-100 max-sm:hidden">Área do cliente</a>
             <a href="#contato" className="border border-current px-4 py-2 transition-opacity hover:opacity-70">Agendar ensaio</a>
           </div>
         </div>
@@ -529,7 +529,7 @@ export default function Portfolio({
                   <div className="moment-img frame-print">
                     <div className={`${MOMENT_LAYOUT[i].ratio} overflow-hidden`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={m.src} alt={m.title} loading="lazy" data-zoom className="h-full w-full cursor-zoom-in object-cover transition-transform duration-[1.4s] ease-out hover:scale-105" />
+                      <img src={m.src} alt={m.title} loading="lazy" data-zoom style={{ objectPosition: MOMENT_LAYOUT[i].pos }} className="h-full w-full cursor-zoom-in object-cover transition-transform duration-[1.4s] ease-out hover:scale-105" />
                     </div>
                   </div>
                   <figcaption className="mt-4 flex items-baseline justify-between gap-4">
@@ -657,7 +657,7 @@ export default function Portfolio({
                 {NAV.map(([l, h]) => <a key={h} href={h} className="hover:text-paper">{l}</a>)}
                 <a href={WA_URL("Oi, Glória! Vi seu site e queria saber mais sobre os seus serviços.")} target="_blank" rel="noreferrer" className="hover:text-paper">WhatsApp</a>
                 <a href={IG_URL} className="hover:text-paper">@{INSTAGRAM}</a>
-                <Link href="/admin" className="hover:text-paper">Área do cliente</Link>
+                <a href={WA_ORCAMENTO} target="_blank" rel="noreferrer" className="hover:text-paper">Área do cliente</a>
               </div>
             </div>
             <p className="mx-auto max-w-[90rem] border-t border-paper/15 px-5 py-5 text-xs text-paper/50 sm:px-10">© {new Date().getFullYear()} Glória Eliza Fotografia</p>

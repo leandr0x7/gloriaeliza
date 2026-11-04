@@ -44,6 +44,8 @@ export default function FotosDoSite() {
 
   const list = items.filter((i) => i.section === section);
   const info = SECTIONS.find((s) => s.id === section)!;
+  // ponytail: categoria nova vive nas próprias fotos; sem nenhuma foto usando, some da lista. Tabela própria se ela quiser mantê-las vazias.
+  const categories = [...new Set([...PHOTO_CATEGORIES, ...items.map((i) => i.tag).filter(Boolean)])];
 
   async function move(i: number, dir: -1 | 1) {
     if (!list[i + dir]) return;
@@ -113,13 +115,13 @@ export default function FotosDoSite() {
         </div>
       </fieldset>
 
-      {!(info.single && list.length > 0) && <Uploader key={section} section={section} nextSort={Math.max(-1, ...list.map((p) => p.sort)) + 1} mark={mark} category={!!info.category} onDone={load} />}
+      {!(info.single && list.length > 0) && <Uploader key={section} section={section} nextSort={Math.max(-1, ...list.map((p) => p.sort)) + 1} mark={mark} category={!!info.category} categories={categories} onDone={load} />}
 
       {notice && <p role="status" className="mt-6">{notice}</p>}
 
       <ul className="mt-10 grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 xl:grid-cols-5">
         {list.map((p, i) => (
-          <PhotoCard key={p.id} p={p} info={info} first={i === 0} last={i === list.length - 1} onMove={(d) => move(i, d)} onRemove={() => remove(p)} onReplace={(file) => replace(p, file)} />
+          <PhotoCard key={p.id} p={p} info={info} categories={categories} onTagged={load} first={i === 0} last={i === list.length - 1} onMove={(d) => move(i, d)} onRemove={() => remove(p)} onReplace={(file) => replace(p, file)} />
         ))}
       </ul>
       {!list.length && <p className="mt-10 text-lg text-slate-deep">Nenhuma foto aqui ainda. Envie as primeiras acima.</p>}
@@ -127,18 +129,26 @@ export default function FotosDoSite() {
   );
 }
 
-// Lista de categorias de trabalho. Se a foto tiver uma categoria antiga fora da lista, ela continua aparecendo.
-function CategorySelect({ value, onChange, className = "" }: { value: string; onChange: (v: string) => void; className?: string }) {
-  const options = value && !PHOTO_CATEGORIES.includes(value) ? [value, ...PHOTO_CATEGORIES] : PHOTO_CATEGORIES;
+const NEW_CATEGORY = "__nova";
+
+// Lista de categorias de trabalho. Se a foto tiver uma categoria fora da lista, ela continua aparecendo.
+function CategorySelect({ value, categories, onChange, className = "" }: { value: string; categories: string[]; onChange: (v: string) => void; className?: string }) {
+  const options = value && !categories.includes(value) ? [value, ...categories] : categories;
+  function pick(v: string) {
+    if (v !== NEW_CATEGORY) return onChange(v);
+    const name = prompt("Nome da nova categoria")?.trim().slice(0, 40);
+    if (name) onChange(categories.find((c) => c.toLowerCase() === name.toLowerCase()) ?? name);
+  }
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} aria-label="Categoria" className={`field cursor-pointer ${className}`}>
+    <select value={value} onChange={(e) => pick(e.target.value)} aria-label="Categoria" className={`field cursor-pointer ${className}`}>
       <option value="">Escolher categoria</option>
       {options.map((c) => <option key={c} value={c}>{c}</option>)}
+      <option value={NEW_CATEGORY}>+ Nova categoria…</option>
     </select>
   );
 }
 
-function Uploader({ section, nextSort, mark, category, onDone }: { section: Section; nextSort: number; mark: WatermarkMode; category: boolean; onDone: () => void }) {
+function Uploader({ section, nextSort, mark, category, categories, onDone }: { section: Section; nextSort: number; mark: WatermarkMode; category: boolean; categories: string[]; onDone: () => void }) {
   const [files, setFiles] = useState<File[]>([]);
   const [tag, setTag] = useState("");
   const [preview, setPreview] = useState("");
@@ -220,7 +230,7 @@ function Uploader({ section, nextSort, mark, category, onDone }: { section: Sect
         {category && (
           <div className="label max-w-xs">
             Categoria {files.length > 1 && "(vale para todas)"}
-            <CategorySelect value={tag} onChange={setTag} />
+            <CategorySelect value={tag} categories={categories} onChange={setTag} />
           </div>
         )}
         <div className="flex flex-wrap items-center gap-3">
@@ -235,7 +245,7 @@ function Uploader({ section, nextSort, mark, category, onDone }: { section: Sect
 }
 
 // Campos salvam sozinhos ao sair deles: sem botão de salvar.
-function PhotoCard({ p, info, first, last, onMove, onRemove, onReplace }: { p: SitePhoto; info: (typeof SECTIONS)[number]; first: boolean; last: boolean; onMove: (d: -1 | 1) => void; onRemove: () => void; onReplace: (file: File) => Promise<void> }) {
+function PhotoCard({ p, info, categories, onTagged, first, last, onMove, onRemove, onReplace }: { p: SitePhoto; info: (typeof SECTIONS)[number]; categories: string[]; onTagged: () => void; first: boolean; last: boolean; onMove: (d: -1 | 1) => void; onRemove: () => void; onReplace: (file: File) => Promise<void> }) {
   const [saved, setSaved] = useState(false);
   const [tag, setTag] = useState(p.tag);
   const [replacing, setReplacing] = useState(false);
@@ -244,6 +254,7 @@ function PhotoCard({ p, info, first, last, onMove, onRemove, onReplace }: { p: S
     setTag(value);
     const { error } = await supabase.from("site_photos").update({ tag: value }).eq("id", p.id);
     if (error) return setTag(p.tag);
+    onTagged();
     setSaved(true);
     setTimeout(() => setSaved(false), 1500);
   }
@@ -289,7 +300,7 @@ function PhotoCard({ p, info, first, last, onMove, onRemove, onReplace }: { p: S
         />
       </label>
       <input defaultValue={p.title} onBlur={(e) => save("title", e.target)} maxLength={80} placeholder={info.titleLabel ?? "Título"} aria-label={info.titleLabel ?? "Título"} className="field mt-1 font-display text-lg" />
-      {info.category && <CategorySelect value={tag} onChange={saveTag} className="text-sm" />}
+      {info.category && <CategorySelect value={tag} categories={categories} onChange={saveTag} className="text-sm" />}
       {info.describe && <textarea defaultValue={p.description} onBlur={(e) => save("description", e.target)} maxLength={240} rows={2} placeholder="Frase curta" aria-label="Frase" className="field resize-none text-sm" />}
       <p className="h-5 pt-1 text-xs text-slate-deep" role="status">{saved && "Salvo"}</p>
     </li>
