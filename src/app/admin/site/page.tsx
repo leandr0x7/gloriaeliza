@@ -6,17 +6,18 @@ import { supabase } from "@/lib/supabase-browser";
 import { makeSiteImage, type WatermarkMode } from "@/lib/preview";
 import { PHOTO_CATEGORIES } from "@/lib/format";
 
-type Section = "momentos" | "destaques" | "favoritos" | "filme" | "historia" | "album";
+type Section = "momentos" | "destaques" | "favoritos" | "filme" | "historia" | "album" | "servicos";
 type SitePhoto = { id: string; section: Section; storage_path: string; tag: string; title: string; description: string; watermark: WatermarkMode; sort: number };
 
-// describe = tem frase; category = usa categoria; single = seção de uma foto só (troca, não adiciona).
-const SECTIONS: { id: Section; name: string; hint: string; describe?: boolean; category?: boolean; single?: boolean; titleLabel?: string }[] = [
+// describe = tem frase; category = usa categoria; price = tem preço (guardado em tag); single = seção de uma foto só (troca, não adiciona).
+const SECTIONS: { id: Section; name: string; hint: string; describe?: boolean; category?: boolean; price?: boolean; single?: boolean; titleLabel?: string; describeLabel?: string }[] = [
   { id: "momentos", name: "Momentos que capturei", category: true, hint: "As fotos no início do site. No computador aparecem as 9 primeiras; no celular, as 5 primeiras." },
   { id: "destaques", name: "Ensaios em destaque", category: true, hint: "O carrossel. A categoria e o título aparecem embaixo da foto da frente." },
   { id: "favoritos", name: "Por trás das lentes", describe: true, hint: "A galeria que passa de lado depois da câmera, com título e uma frase curta." },
   { id: "filme", name: "Cada clique (rolo de filme)", category: true, hint: "As fotos que passam no filme. O título aparece quando o visitante passa o mouse." },
   { id: "historia", name: "Histórias que merecem ser lembradas", single: true, titleLabel: "Frase sobre a foto", hint: "A foto que se expande até ocupar a tela inteira, com a frase por cima." },
   { id: "album", name: "Álbum", category: true, hint: "A página com todas as fotos. A categoria vira o filtro que o visitante usa." },
+  { id: "servicos", name: "Pacotes e preços", describe: true, price: true, titleLabel: "Nome do pacote", describeLabel: "O que inclui", hint: "Nome, preço, texto e imagem de cada pacote em Serviços e valores. As alterações salvam sozinhas. Para criar um pacote, envie uma imagem e preencha o nome: sem nome ele não aparece no site. As setas mudam a ordem." },
 ];
 const MARKS: { id: WatermarkMode; name: string }[] = [
   { id: "discreta", name: "Assinatura no canto" },
@@ -259,7 +260,7 @@ function PhotoCard({ p, info, categories, onTagged, first, last, onMove, onRemov
     setTimeout(() => setSaved(false), 1500);
   }
 
-  async function save(field: "title" | "description", el: HTMLInputElement | HTMLTextAreaElement) {
+  async function save(field: "title" | "description" | "tag", el: HTMLInputElement | HTMLTextAreaElement) {
     const value = el.value.trim();
     if (value === el.defaultValue) return;
     const { error } = await supabase.from("site_photos").update({ [field]: value }).eq("id", p.id);
@@ -300,8 +301,9 @@ function PhotoCard({ p, info, categories, onTagged, first, last, onMove, onRemov
         />
       </label>
       <input defaultValue={p.title} onBlur={(e) => save("title", e.target)} maxLength={80} placeholder={info.titleLabel ?? "Título"} aria-label={info.titleLabel ?? "Título"} className="field mt-1 font-display text-lg" />
+      {info.price && <input defaultValue={p.tag} onBlur={(e) => save("tag", e.target)} maxLength={40} placeholder="Preço, ex.: R$ 300" aria-label="Preço" className="field mt-1" />}
       {info.category && <CategorySelect value={tag} categories={categories} onChange={saveTag} className="text-sm" />}
-      {info.describe && <textarea defaultValue={p.description} onBlur={(e) => save("description", e.target)} maxLength={240} rows={2} placeholder="Frase curta" aria-label="Frase" className="field resize-none text-sm" />}
+      {info.describe && <textarea defaultValue={p.description} onBlur={(e) => save("description", e.target)} maxLength={240} rows={info.price ? 5 : 2} placeholder={info.describeLabel ?? "Frase curta"} aria-label={info.describeLabel ?? "Frase"} className="field resize-none text-sm" />}
       <p className="h-5 pt-1 text-xs text-slate-deep" role="status">{saved && "Salvo"}</p>
     </li>
   );

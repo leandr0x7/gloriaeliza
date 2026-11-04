@@ -18,6 +18,7 @@ gsap.registerPlugin(useGSAP, ScrollTrigger, ScrollSmoother, SplitText);
 // ================================================================ conteúdo
 export type Moment = { src: string; tag: string; title: string };
 export type Favorite = { src: string; title: string; text: string };
+export type Servico = { name: string; price: string; img: string; text: string };
 
 const INSTAGRAM = "gloriaelizaphoto";
 const IG_URL = `https://instagram.com/${INSTAGRAM}`;
@@ -94,13 +95,15 @@ const DEFAULT_FILM: Moment[] = [
   { src: S("ensaio-feminino-2"), tag: "Ensaio", title: "Natural" },
   { src: S("evento-louvor"), tag: "Evento", title: "Louvor" },
   { src: S("ensaio-noite-4"), tag: "Ensaio", title: "Noite" },
-];const SERVICOS = [
-  { name: "Ensaio individual", price: "R$ 300", img: F("ensaio-jardim-2"), text: "Até 1 hora de ensaio externo, 20 fotos editadas, direção durante todo o ensaio e entrega digital em alta qualidade.", msg: "Oi, Glória! Vi seu site e quero agendar um ensaio individual. Pode me passar as datas disponíveis?" },
-  { name: "Ensaio de casal", price: "R$ 400", img: F("casal-abraco"), text: "Até 1h30 de ensaio externo, 30 fotos editadas, direção e registros espontâneos dos dois.", msg: "Oi, Glória! Vi seu site e quero agendar um ensaio de casal. Pode me passar as datas disponíveis?" },
-  { name: "Pré-wedding", price: "R$ 550", img: F("pre-wedding-praia"), text: "Até 2 horas de ensaio e 50 fotos editadas para contar a história antes do grande dia.", msg: "Oi, Glória! Vi seu site e quero fazer um pré-wedding. Pode me passar as datas disponíveis?" },
-  { name: "Aniversário", price: "R$ 600", img: F("quinze-anos"), text: "Até 2 horas de cobertura com fotos espontâneas e posadas dos principais momentos da festa.", msg: "Oi, Glória! Vi seu site e quero contratar a cobertura de um aniversário. Você tem disponibilidade na minha data?" },
-  { name: "Casamento civil", price: "R$ 650", img: F("casamento-civil-1"), text: "Até 2 horas de cobertura da cerimônia, dos noivos e das fotos com familiares e amigos.", msg: "Oi, Glória! Vi seu site e quero contratar a cobertura do meu casamento civil. Você tem disponibilidade na minha data?" },
-  { name: "Eventos", price: "a partir de R$ 700", img: F("evento-pregacao"), text: "Cobertura personalizada, com momentos espontâneos e fotos posadas quando necessário.", msg: "Oi, Glória! Vi seu site e quero um orçamento para a cobertura de um evento. Você tem disponibilidade na minha data?" },
+];
+// Pacotes de exemplo: usados enquanto a aba "Pacotes e preços" do painel estiver vazia.
+const DEFAULT_SERVICOS: Servico[] = [
+  { name: "Ensaio individual", price: "R$ 300", img: F("ensaio-jardim-2"), text: "Até 1 hora de ensaio externo, 20 fotos editadas, direção durante todo o ensaio e entrega digital em alta qualidade." },
+  { name: "Ensaio de casal", price: "R$ 400", img: F("casal-abraco"), text: "Até 1h30 de ensaio externo, 30 fotos editadas, direção e registros espontâneos dos dois." },
+  { name: "Pré-wedding", price: "R$ 550", img: F("pre-wedding-praia"), text: "Até 2 horas de ensaio e 50 fotos editadas para contar a história antes do grande dia." },
+  { name: "Aniversário", price: "R$ 600", img: F("quinze-anos"), text: "Até 2 horas de cobertura com fotos espontâneas e posadas dos principais momentos da festa." },
+  { name: "Casamento civil", price: "R$ 650", img: F("casamento-civil-1"), text: "Até 2 horas de cobertura da cerimônia, dos noivos e das fotos com familiares e amigos." },
+  { name: "Eventos", price: "a partir de R$ 700", img: F("evento-pregacao"), text: "Cobertura personalizada, com momentos espontâneos e fotos posadas quando necessário." },
 ];
 const VALORES = [
   ["Emoção", "Fotografias que despertam sentimentos."],
@@ -130,8 +133,9 @@ export default function Portfolio({
   favoritos = DEFAULT_FAVORITES,
   destaques = DEFAULT_DESTAQUES,
   filme = DEFAULT_FILM,
+  servicos = DEFAULT_SERVICOS,
   historia = { src: F("ensaio-noite-1"), title: "Histórias que merecem ser lembradas." },
-}: { momentos?: Moment[]; favoritos?: Favorite[]; destaques?: Moment[]; filme?: Moment[]; historia?: { src: string; title: string } }) {
+}: { momentos?: Moment[]; favoritos?: Favorite[]; destaques?: Moment[]; filme?: Moment[]; servicos?: Servico[]; historia?: { src: string; title: string } }) {
   const root = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState<{ shots: Shot[]; index: number } | null>(null);
 
@@ -397,7 +401,7 @@ export default function Portfolio({
       {/* prévia de foto que segue o mouse na lista de serviços */}
       <div className="svc-preview pointer-events-none fixed top-0 left-0 z-[80] w-56 opacity-0 max-lg:hidden" aria-hidden>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={SERVICOS[0].img} alt="" className="aspect-[3/4] w-full object-cover shadow-[0_30px_60px_-20px_rgb(20_30_35/0.6)]" />
+        <img src={servicos[0].img} alt="" className="aspect-[3/4] w-full object-cover shadow-[0_30px_60px_-20px_rgb(20_30_35/0.6)]" />
       </div>
 
       {/* nav: clara sobre a foto do hero; ao rolar ganha fundo de papel e texto escuro */}
@@ -609,12 +613,12 @@ export default function Portfolio({
                 </p>
               </div>
               <ul className="border-b border-slate-ink/20">
-                {SERVICOS.map((s) => (
+                {servicos.map((s) => (
                   <li key={s.name} data-preview={s.img} className="group grid grid-cols-[1fr_auto] gap-x-8 gap-y-2 border-t border-slate-ink/20 py-7">
                     <h3 className="font-display text-3xl text-slate-ink transition-transform duration-500 group-hover:translate-x-3 sm:text-4xl">{s.name}</h3>
                     <p className="self-end text-right font-display text-2xl text-slate-ink sm:text-3xl">{s.price}</p>
                     <p className="col-span-2 max-w-xl text-sm text-slate-deep/80">{s.text}</p>
-                    <a href={WA_URL(s.msg)} target="_blank" rel="noreferrer" className="col-span-2 mt-2 justify-self-start border-b border-slate-ink/40 pb-0.5 text-sm text-slate-ink transition-colors hover:border-slate-ink">Reservar minha data</a>
+                    <a href={WA_URL(`Oi, Glória! Vi seu site e tenho interesse no pacote "${s.name}". Pode me passar as datas disponíveis?`)} target="_blank" rel="noreferrer" className="col-span-2 mt-2 justify-self-start border-b border-slate-ink/40 pb-0.5 text-sm text-slate-ink transition-colors hover:border-slate-ink">Reservar minha data</a>
                   </li>
                 ))}
               </ul>
