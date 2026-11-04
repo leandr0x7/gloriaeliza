@@ -22,7 +22,6 @@ export type Servico = { name: string; price: string; img: string; text: string }
 
 const INSTAGRAM = "gloriaelizaphoto";
 const IG_URL = `https://instagram.com/${INSTAGRAM}`;
-const WA_ORCAMENTO = WA_URL("Oi, Glória! Vim pela área do cliente do site e queria falar sobre um orçamento.");
 const F = (n: string) => `/fotos/${n}.jpg`; // 1200px
 const S = (n: string) => `/fotos/${n}-sm.jpg`; // 600px, para miniaturas
 const XL = (n: string) => `/fotos/${n}-xl.jpg`; // 2000px, só para o hero em tela cheia
@@ -414,7 +413,7 @@ export default function Portfolio({
             ))}
           </div>
           <div className="flex items-center gap-6 text-sm">
-            <a href={WA_ORCAMENTO} target="_blank" rel="noreferrer" className="opacity-75 hover:opacity-100 max-sm:hidden">Área do cliente</a>
+            <Link href="/admin" className="opacity-75 hover:opacity-100 max-sm:hidden">Área do cliente</Link>
             <a href="#contato" className="border border-current px-4 py-2 transition-opacity hover:opacity-70">Agendar ensaio</a>
           </div>
         </div>
@@ -661,7 +660,7 @@ export default function Portfolio({
                 {NAV.map(([l, h]) => <a key={h} href={h} className="hover:text-paper">{l}</a>)}
                 <a href={WA_URL("Oi, Glória! Vi seu site e queria saber mais sobre os seus serviços.")} target="_blank" rel="noreferrer" className="hover:text-paper">WhatsApp</a>
                 <a href={IG_URL} className="hover:text-paper">@{INSTAGRAM}</a>
-                <a href={WA_ORCAMENTO} target="_blank" rel="noreferrer" className="hover:text-paper">Área do cliente</a>
+                <Link href="/admin" className="hover:text-paper">Área do cliente</Link>
               </div>
             </div>
             <p className="mx-auto max-w-[90rem] border-t border-paper/15 px-5 py-5 text-xs text-paper/50 sm:px-10">© {new Date().getFullYear()} Glória Eliza Fotografia</p>

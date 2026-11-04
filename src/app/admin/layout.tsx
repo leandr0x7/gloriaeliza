@@ -43,7 +43,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   const tabs = [
     { href: "/admin", label: "Clientes", on: path === "/admin" || (path.startsWith("/admin/") && !path.startsWith("/admin/site")) },
-    { href: "/admin/site", label: "Fotos do site", on: path.startsWith("/admin/site") },
+    { href: "/admin/site", label: "Fotos e serviços", on: path.startsWith("/admin/site") },
   ];
 
   return (

@@ -11,13 +11,13 @@ type SitePhoto = { id: string; section: Section; storage_path: string; tag: stri
 
 // describe = tem frase; category = usa categoria; price = tem preço (guardado em tag); single = seção de uma foto só (troca, não adiciona).
 const SECTIONS: { id: Section; name: string; hint: string; describe?: boolean; category?: boolean; price?: boolean; single?: boolean; titleLabel?: string; describeLabel?: string }[] = [
+  { id: "servicos", name: "Serviços e preços", describe: true, price: true, titleLabel: "Nome do pacote", describeLabel: "O que inclui", hint: "Nome, preço, texto e imagem de cada pacote em Serviços e valores. As alterações salvam sozinhas. Para criar um pacote, envie uma imagem e preencha o nome: sem nome ele não aparece no site. As setas mudam a ordem." },
   { id: "momentos", name: "Momentos que capturei", category: true, hint: "As fotos no início do site. No computador aparecem as 9 primeiras; no celular, as 5 primeiras." },
   { id: "destaques", name: "Ensaios em destaque", category: true, hint: "O carrossel. A categoria e o título aparecem embaixo da foto da frente." },
   { id: "favoritos", name: "Por trás das lentes", describe: true, hint: "A galeria que passa de lado depois da câmera, com título e uma frase curta." },
   { id: "filme", name: "Cada clique (rolo de filme)", category: true, hint: "As fotos que passam no filme. O título aparece quando o visitante passa o mouse." },
   { id: "historia", name: "Histórias que merecem ser lembradas", single: true, titleLabel: "Frase sobre a foto", hint: "A foto que se expande até ocupar a tela inteira, com a frase por cima." },
   { id: "album", name: "Álbum", category: true, hint: "A página com todas as fotos. A categoria vira o filtro que o visitante usa." },
-  { id: "servicos", name: "Pacotes e preços", describe: true, price: true, titleLabel: "Nome do pacote", describeLabel: "O que inclui", hint: "Nome, preço, texto e imagem de cada pacote em Serviços e valores. As alterações salvam sozinhas. Para criar um pacote, envie uma imagem e preencha o nome: sem nome ele não aparece no site. As setas mudam a ordem." },
 ];
 const MARKS: { id: WatermarkMode; name: string }[] = [
   { id: "discreta", name: "Assinatura no canto" },
@@ -30,7 +30,7 @@ const isLocal = (path: string) => path.startsWith("/");
 const urlOf = (path: string) => (isLocal(path) ? path : supabase.storage.from("site").getPublicUrl(path).data.publicUrl);
 
 export default function FotosDoSite() {
-  const [section, setSection] = useState<Section>("momentos");
+  const [section, setSection] = useState<Section>("servicos");
   const [items, setItems] = useState<SitePhoto[]>([]);
   const [notice, setNotice] = useState("");
   const [mark, setMark] = useState<WatermarkMode>("discreta");
@@ -92,9 +92,9 @@ export default function FotosDoSite() {
 
   return (
     <div>
-      <h1 className="font-display text-[clamp(3rem,7vw,5.5rem)] leading-none">Fotos do site</h1>
+      <h1 className="font-display text-[clamp(3rem,7vw,5.5rem)] leading-none">Fotos e serviços do site</h1>
 
-      <div className="mt-8 flex gap-6 overflow-x-auto border-b border-slate-ink/15 text-sm [scrollbar-width:none]" role="tablist">
+      <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2 border-b border-slate-ink/15 text-sm" role="tablist">
         {SECTIONS.map((s) => (
           <button key={s.id} role="tab" aria-selected={section === s.id} onClick={() => (setSection(s.id), setNotice(""))}
             className="-mb-px border-b shrink-0 border-transparent pb-3 text-slate-deep/80 aria-selected:border-slate-ink aria-selected:text-slate-ink">
