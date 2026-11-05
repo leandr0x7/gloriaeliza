@@ -8,6 +8,8 @@ const script = Pinyon_Script({ variable: "--font-greatvibes", subsets: ["latin"]
 
 export const metadata: Metadata = {
   title: process.env.NEXT_PUBLIC_STUDIO_NAME ?? "Galeria",
+  description: "Fotografia de ensaios, casamentos e eventos por Glória Eliza.",
+  openGraph: { title: "Glória Eliza Fotografia", description: "Fotografia de ensaios, casamentos e eventos.", type: "website" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
