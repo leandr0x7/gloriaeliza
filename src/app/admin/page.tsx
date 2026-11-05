@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase-browser";
 import { sessionState, type AlbumStatus } from "@/lib/format";
 
@@ -51,6 +51,23 @@ export default function Clientes() {
     router.push(`/admin/${data.id}`);
   }
 
+  // Apaga a sessão e os arquivos dela: o link do cliente e o link dos originais param de funcionar.
+  async function remove(a: Row) {
+    if (!confirm(`Excluir ${a.client_name} do histórico, com todas as fotos e o link do cliente? Não dá para desfazer.`)) return;
+    setError("");
+    const { data: photos, error: readError } = await supabase.from("photos").select("storage_path, preview_path, edited_path").eq("album_id", a.id);
+    if (readError) return setError("Não foi possível excluir. Tente de novo.");
+    const originals = (photos ?? []).flatMap((p) => [p.storage_path, ...(p.edited_path ? [p.edited_path] : [])]);
+    const previews = (photos ?? []).map((p) => p.preview_path);
+    const [o, v] = await Promise.all([
+      originals.length ? supabase.storage.from("originals").remove(originals) : { error: null },
+      previews.length ? supabase.storage.from("previews").remove(previews) : { error: null },
+    ]);
+    const { error } = o.error || v.error ? { error: o.error ?? v.error } : await supabase.from("albums").delete().eq("id", a.id);
+    if (error) return setError(`Não foi possível excluir ${a.client_name}. Tente de novo.`);
+    setAlbums((list) => list?.filter((x) => x.id !== a.id) ?? null);
+  }
+
   const rows = (albums ?? [])
     .map((a) => {
       const chosen = a.photos.filter((p) => p.is_selected).length;
@@ -77,8 +94,8 @@ export default function Clientes() {
       ) : (
         <ul>
           {rows.map((a) => (
-            <li key={a.id} className="border-b border-slate-ink/15">
-              <Link href={`/admin/${a.id}`} className="group flex items-center justify-between gap-4 py-6">
+            <li key={a.id} className="flex items-center gap-2 border-b border-slate-ink/15">
+              <Link href={`/admin/${a.id}`} className="group flex min-w-0 flex-1 items-center justify-between gap-4 py-6">
                 <span className="min-w-0">
                   <span className="block truncate font-display text-3xl transition-transform duration-300 group-hover:translate-x-2 sm:text-4xl">{a.client_name}</span>
                   <span className={`mt-1 flex items-center gap-2 text-sm ${a.state.todo ? "text-slate-ink" : "text-slate-deep/80"}`}>
@@ -88,6 +105,9 @@ export default function Clientes() {
                 </span>
                 <ChevronRight className="size-5 shrink-0 text-slate-deep" strokeWidth={1.25} />
               </Link>
+              <button onClick={() => remove(a)} aria-label={`Excluir ${a.client_name} do histórico`} title="Excluir do histórico" className="grid size-11 shrink-0 place-items-center text-slate-deep hover:text-slate-ink">
+                <Trash2 className="size-4" strokeWidth={1.5} />
+              </button>
             </li>
           ))}
         </ul>
