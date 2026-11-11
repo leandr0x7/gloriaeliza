@@ -74,6 +74,14 @@ export async function makePreview(file: File, text: string) {
   return { preview, blurData, width: w, height: h };
 }
 
+// Miniatura limpa (sem marca d'água) da foto editada: a grade carrega isto, não o arquivo em alta.
+export const thumbPath = (path: string) => `${path}.thumb.jpg`;
+export async function makeThumb(file: File) {
+  const { bmp, c } = await draw(file, 800);
+  bmp.close();
+  return toBlob(c, 0.8);
+}
+
 export async function makeSiteImage(file: File, mode: WatermarkMode, text: string) {
   const { bmp, c, ctx, w, h } = await draw(file, 2000);
   if (mode === "mosaico") mosaic(ctx, w, h, text);

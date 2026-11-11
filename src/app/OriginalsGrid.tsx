@@ -6,10 +6,10 @@ import { Download } from "lucide-react";
 import { num } from "@/lib/format";
 import Lightbox from "./Lightbox";
 
-export type Original = { id: string; number: number; name: string; view: string; download: string };
+export type Original = { id: string; number: number; name: string; view: string; download: string; thumb?: string };
 
 // Fotos escolhidas pelo cliente, sem marca d'água. Usada no painel e no link privado /originais/[token].
-// ponytail: miniaturas são os próprios originais (lazy); gerar miniatura limpa no upload se a página pesar demais.
+// Grade usa a miniatura (thumb); o arquivo em alta só carrega ao ampliar ou baixar.
 export default function OriginalsGrid({ photos, zipName }: { photos: Original[]; zipName: string }) {
   const [zoomed, setZoomed] = useState<number | null>(null);
   const [zipping, setZipping] = useState<number | null>(null);
@@ -52,7 +52,7 @@ export default function OriginalsGrid({ photos, zipName }: { photos: Original[];
           <li key={p.id}>
             <button type="button" onClick={() => setZoomed(i)} aria-label={`Ampliar a foto número ${num(p.number)}`} className="block aspect-[4/5] w-full cursor-zoom-in overflow-hidden bg-paper-2">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.view} alt={p.name} loading="lazy" decoding="async" className="h-full w-full object-cover" />
+              <img src={p.thumb || p.view} alt={p.name} loading="lazy" decoding="async" className="h-full w-full object-cover" />
             </button>
             <div className="mt-1.5 flex items-baseline justify-between gap-2 text-sm">
               <span className="min-w-0 truncate" title={p.name}><span className="tabular-nums">{num(p.number)}</span> <span className="text-slate-deep/70">{p.name}</span></span>

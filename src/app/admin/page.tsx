@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ChevronRight, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase-browser";
 import { sessionState, type AlbumStatus } from "@/lib/format";
+import { thumbPath } from "@/lib/preview";
 
 type Row = {
   id: string;
@@ -57,7 +58,7 @@ export default function Clientes() {
     setError("");
     const { data: photos, error: readError } = await supabase.from("photos").select("storage_path, preview_path, edited_path").eq("album_id", a.id);
     if (readError) return setError("Não foi possível excluir. Tente de novo.");
-    const originals = (photos ?? []).flatMap((p) => [p.storage_path, ...(p.edited_path ? [p.edited_path] : [])]);
+    const originals = (photos ?? []).flatMap((p) => [p.storage_path, ...(p.edited_path ? [p.edited_path, thumbPath(p.edited_path)] : [])]);
     const previews = (photos ?? []).map((p) => p.preview_path);
     const [o, v] = await Promise.all([
       originals.length ? supabase.storage.from("originals").remove(originals) : { error: null },

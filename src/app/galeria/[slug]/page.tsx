@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { db, SLUG_RE } from "@/lib/supabase-server";
 import { downloadName, fileWithExt } from "@/lib/format";
+import { thumbPath } from "@/lib/preview";
 import OriginalsGrid from "../../OriginalsGrid";
 import Gallery from "./Gallery";
 
@@ -26,7 +27,9 @@ export default async function Page({ params, searchParams }: PageProps<"/galeria
   // Entregue: o cliente recebe só as fotos editadas anexadas no painel. Antes disso, nem a URL chega ao navegador.
   if (album.delivered_at) {
     const edited = photos.flatMap((p) => (p.is_selected && p.edited_path ? [{ ...p, path: p.edited_path }] : []));
-    const { data: view } = edited.length ? await db.storage.from("originals").createSignedUrls(edited.map((p) => p.path), URL_TTL) : { data: [] };
+    const [{ data: view }, { data: thumbs }] = edited.length
+      ? await Promise.all([db.storage.from("originals").createSignedUrls(edited.map((p) => p.path), URL_TTL), db.storage.from("originals").createSignedUrls(edited.map((p) => thumbPath(p.path)), URL_TTL)])
+      : [{ data: [] }, { data: [] }];
     const download = await Promise.all(edited.map((p) => db.storage.from("originals").createSignedUrl(p.path, URL_TTL, { download: downloadName(p.number, p.file_name, p.path) })));
     return (
       <div className="paper min-h-dvh px-5 py-8 text-slate-ink sm:px-10">
@@ -36,7 +39,7 @@ export default async function Page({ params, searchParams }: PageProps<"/galeria
           <p className="mt-5 mb-8 max-w-xl text-lg leading-relaxed text-slate-deep">Suas fotos estão prontas. Baixe todas de uma vez em ZIP ou escolha uma a uma, em alta qualidade.</p>
           <OriginalsGrid
             zipName={`${album.client_name} - Glória Eliza`}
-            photos={edited.map((p, i) => ({ id: p.id, number: p.number, name: fileWithExt(p.file_name, p.path), view: view?.[i]?.signedUrl ?? "", download: download[i].data?.signedUrl ?? "" }))}
+            photos={edited.map((p, i) => ({ id: p.id, number: p.number, name: fileWithExt(p.file_name, p.path), view: view?.[i]?.signedUrl ?? "", thumb: (!thumbs?.[i]?.error && thumbs?.[i]?.signedUrl) || undefined, download: download[i].data?.signedUrl ?? "" }))}
           />
         </div>
       </div>

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Trash2, Upload } from "lucide-react";
 import { supabase } from "@/lib/supabase-browser";
-import { makePreview } from "@/lib/preview";
+import { makePreview, makeThumb, thumbPath } from "@/lib/preview";
 import { brl, downloadName, num, sessionState, type AlbumStatus } from "@/lib/format";
 import OriginalsGrid, { type Original } from "../../OriginalsGrid";
 
@@ -51,9 +51,12 @@ export default function SessaoPage({ params }: PageProps<"/admin/[id]">) {
     const { data: urls } = photos.length
       ? await supabase.storage.from("previews").createSignedUrls(photos.map((p) => p.preview_path), 3600)
       : { data: [] };
+    // Miniatura da editada; as anexadas antes dela existir caem no arquivo inteiro.
     const editedPaths = photos.flatMap((p) => p.edited_path ?? []);
-    const { data: editedUrls } = editedPaths.length ? await supabase.storage.from("originals").createSignedUrls(editedPaths, 3600) : { data: [] };
-    const editedUrl = new Map(editedUrls?.map((u) => [u.path, u.signedUrl]));
+    const [{ data: thumbs }, { data: fulls }] = editedPaths.length
+      ? await Promise.all([supabase.storage.from("originals").createSignedUrls(editedPaths.map(thumbPath), 3600), supabase.storage.from("originals").createSignedUrls(editedPaths, 3600)])
+      : [{ data: [] }, { data: [] }];
+    const editedUrl = new Map(editedPaths.map((path, i) => [path, (!thumbs?.[i]?.error && thumbs?.[i]?.signedUrl) || fulls?.[i]?.signedUrl || ""]));
     setAlbum(a as Album);
     setPhotos(photos.map((p, i) => ({ ...p, url: urls?.[i]?.signedUrl ?? undefined, editedUrl: editedUrl.get(p.edited_path ?? "") ?? undefined })));
 
@@ -65,7 +68,9 @@ export default function SessaoPage({ params }: PageProps<"/admin/[id]">) {
       supabase.storage.from("originals").createSignedUrls(paths, 3600 * 3),
       Promise.all(chosen.map((p) => supabase.storage.from("originals").createSignedUrl(p.storage_path, 3600 * 3, { download: downloadName(p.number, p.file_name, p.storage_path) }))),
     ]);
-    setOriginals(chosen.map((p, i) => ({ id: p.id, number: p.number, name: p.file_name, view: view.data?.[i]?.signedUrl ?? "", download: dl[i].data?.signedUrl ?? "" })));
+    // miniatura = prévia com marca d'água (só ela vê aqui); o original em alta só ao ampliar ou baixar
+    const preview = new Map(photos.map((p, i) => [p.id, urls?.[i]?.signedUrl ?? ""]));
+    setOriginals(chosen.map((p, i) => ({ id: p.id, number: p.number, name: p.file_name, view: view.data?.[i]?.signedUrl ?? "", download: dl[i].data?.signedUrl ?? "", thumb: preview.get(p.id) })));
   }, [id]);
 
   useEffect(() => {
@@ -115,12 +120,13 @@ export default function SessaoPage({ params }: PageProps<"/admin/[id]">) {
     const path = `${id}/${photo.id}-editada-${crypto.randomUUID()}.${ext}`;
     const up = await supabase.storage.from("originals").upload(path, file, { contentType: file.type });
     if (up.error) return false;
+    await makeThumb(file).then((t) => supabase.storage.from("originals").upload(thumbPath(path), t, { contentType: "image/jpeg" })).catch(() => {}); // sem miniatura, a grade usa o arquivo inteiro
     const { error } = await supabase.from("photos").update({ edited_path: path }).eq("id", photo.id);
     if (error) {
-      await supabase.storage.from("originals").remove([path]);
+      await supabase.storage.from("originals").remove([path, thumbPath(path)]);
       return false;
     }
-    if (photo.edited_path && photo.edited_path !== photo.storage_path) await supabase.storage.from("originals").remove([photo.edited_path]);
+    if (photo.edited_path && photo.edited_path !== photo.storage_path) await supabase.storage.from("originals").remove([photo.edited_path, thumbPath(photo.edited_path)]);
     return true;
   }
 
@@ -160,7 +166,7 @@ export default function SessaoPage({ params }: PageProps<"/admin/[id]">) {
 
   async function removePhoto(p: Photo) {
     if (!confirm(`Excluir a foto Nº ${num(p.number)} (${p.file_name})?`)) return;
-    await supabase.storage.from("originals").remove([p.storage_path, ...(p.edited_path ? [p.edited_path] : [])]);
+    await supabase.storage.from("originals").remove([p.storage_path, ...(p.edited_path ? [p.edited_path, thumbPath(p.edited_path)] : [])]);
     await supabase.storage.from("previews").remove([p.preview_path]);
     await supabase.from("photos").delete().eq("id", p.id);
     load();
@@ -168,7 +174,7 @@ export default function SessaoPage({ params }: PageProps<"/admin/[id]">) {
 
   async function removeAlbum() {
     if (!album || !confirm(`Excluir a sessão de ${album.client_name} e todas as fotos? Não dá para desfazer.`)) return;
-    await supabase.storage.from("originals").remove(photos.flatMap((p) => [p.storage_path, ...(p.edited_path ? [p.edited_path] : [])]));
+    await supabase.storage.from("originals").remove(photos.flatMap((p) => [p.storage_path, ...(p.edited_path ? [p.edited_path, thumbPath(p.edited_path)] : [])]));
     await supabase.storage.from("previews").remove(photos.map((p) => p.preview_path));
     await supabase.from("albums").delete().eq("id", id);
     router.push("/admin");
