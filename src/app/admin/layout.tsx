@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase-browser";
+import Novidades from "./Novidades";
 
 // Portão de entrada: sem sessão mostra o login; conta sem permissão não entra.
 // A segurança real está no banco (RLS + is_admin): este portão é só a interface.
@@ -59,7 +60,10 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           ))}
           <Link href="/" target="_blank" className="py-3 text-slate-deep hover:text-slate-ink sm:py-1">Ver site</Link>
         </nav>
-        <button onClick={() => supabase.auth.signOut()} className="text-sm text-slate-deep hover:text-slate-ink">Sair</button>
+        <div className="flex items-center gap-3">
+          <Novidades />
+          <button onClick={() => supabase.auth.signOut()} className="text-sm text-slate-deep hover:text-slate-ink">Sair</button>
+        </div>
       </header>
       <main className="mx-auto max-w-[90rem] px-5 pt-6 pb-20 sm:px-10">{children}</main>
     </div>
