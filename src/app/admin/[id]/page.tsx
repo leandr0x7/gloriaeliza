@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Trash2, Upload } from "lucide-react";
 import { supabase } from "@/lib/supabase-browser";
 import { makePreview, makeThumb, thumbPath } from "@/lib/preview";
-import { brl, downloadName, num, sessionState, type AlbumStatus } from "@/lib/format";
+import { brl, dataBR, downloadName, expiraEm, num, RETENCAO_DIAS, sessionState, type AlbumStatus } from "@/lib/format";
 import OriginalsGrid, { type Original } from "../../OriginalsGrid";
 
 type Album = {
@@ -17,6 +17,7 @@ type Album = {
   extra_price_cents: number;
   status: AlbumStatus;
   delivered_at: string | null;
+  downloaded_at: string | null;
   amount_paid_cents: number | null;
   originals_token: string | null;
 };
@@ -42,7 +43,7 @@ export default function SessaoPage({ params }: PageProps<"/admin/[id]">) {
   const load = useCallback(async () => {
     const { data } = await supabase
       .from("albums")
-      .select("id, client_name, url_slug, included_photos, extra_price_cents, status, delivered_at, amount_paid_cents, originals_token, photos(id, number, file_name, storage_path, edited_path, preview_path, is_selected)")
+      .select("id, client_name, url_slug, included_photos, extra_price_cents, status, delivered_at, downloaded_at, amount_paid_cents, originals_token, photos(id, number, file_name, storage_path, edited_path, preview_path, is_selected)")
       .eq("id", id)
       .order("number", { referencedTable: "photos" })
       .single();
@@ -232,6 +233,7 @@ export default function SessaoPage({ params }: PageProps<"/admin/[id]">) {
             {album.status === "aguardando_pagamento" && <p className="mt-2 text-paper/80">{extras} além do pacote. Quando receber, marque aqui para seguir para a edição.</p>}
             {editing && <p className="mt-2 max-w-2xl text-paper/80">{missing ? `Anexe as fotos editadas abaixo. Faltam ${missing} de ${chosen.length}.` : "Todas as fotos editadas foram anexadas. Ao liberar, o cliente baixa essas fotos pelo mesmo link."}</p>}
             {album.delivered_at && <p className="mt-2 text-paper/80">Liberadas em {new Date(album.delivered_at).toLocaleDateString("pt-BR")}. O cliente baixa pelo mesmo link.</p>}
+            {album.delivered_at && <p className="mt-2 font-medium text-paper">⚠ As fotos desta sessão saem do sistema em {dataBR(expiraEm(album.delivered_at, album.downloaded_at))} ({album.downloaded_at ? `cliente baixou em ${dataBR(new Date(album.downloaded_at))}, apaga 7 dias depois` : `${RETENCAO_DIAS} dias após a entrega, ou 7 dias após o cliente baixar`}). Guarde uma cópia.</p>}
 
             <ol className="mt-5 flex flex-wrap gap-x-3 gap-y-1 text-sm tabular-nums">
               {chosen.map((p) => <li key={p.id} title={p.file_name}>{num(p.number)}</li>)}
@@ -251,7 +253,7 @@ export default function SessaoPage({ params }: PageProps<"/admin/[id]">) {
               )}
               {album.delivered_at && (
                 <>
-                  <a href={whatsapp(`Oi, ${album.client_name}! Suas fotos estão prontas para baixar 📸\n${link}`)} target="_blank" rel="noreferrer" className="bg-paper px-5 py-3 text-sm text-slate-ink hover:bg-white">Avisar pelo WhatsApp</a>
+                  <a href={whatsapp(`Oi, ${album.client_name}! Suas fotos estão prontas para baixar 📸\n${link}\n\nO link fica disponível até ${dataBR(expiraEm(album.delivered_at, album.downloaded_at))}. Baixe e guarde suas fotos antes disso!`)} target="_blank" rel="noreferrer" className="bg-paper px-5 py-3 text-sm text-slate-ink hover:bg-white">Avisar pelo WhatsApp</a>
                   <button onClick={() => update({ delivered_at: null })} className="btn-ghost">Cancelar liberação</button>
                 </>
               )}

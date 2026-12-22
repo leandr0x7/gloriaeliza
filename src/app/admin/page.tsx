@@ -15,6 +15,7 @@ type Row = {
   extra_price_cents: number;
   status: AlbumStatus;
   delivered_at: string | null;
+  downloaded_at: string | null;
   created_at: string;
   photos: { is_selected: boolean }[];
 };
@@ -29,7 +30,7 @@ export default function Clientes() {
     // ponytail: conta seleções no cliente; trocar por uma view com count() se houver milhares de fotos por sessão.
     supabase
       .from("albums")
-      .select("id, client_name, included_photos, extra_price_cents, status, delivered_at, created_at, photos(is_selected)")
+      .select("id, client_name, included_photos, extra_price_cents, status, delivered_at, downloaded_at, created_at, photos(is_selected)")
       .order("created_at", { ascending: false })
       .then(({ data }) => setAlbums((data as Row[]) ?? []));
   }, []);

@@ -10,7 +10,8 @@ export type Original = { id: string; number: number; name: string; view: string;
 
 // Fotos escolhidas pelo cliente, sem marca d'água. Usada no painel e no link privado /originais/[token].
 // Grade usa a miniatura (thumb); o arquivo em alta só carrega ao ampliar ou baixar.
-export default function OriginalsGrid({ photos, zipName }: { photos: Original[]; zipName: string }) {
+// onDownload: avisa o servidor que o cliente baixou (inicia o prazo de 7 dias para apagar).
+export default function OriginalsGrid({ photos, zipName, onDownload }: { photos: Original[]; zipName: string; onDownload?: () => Promise<void> }) {
   const [zoomed, setZoomed] = useState<number | null>(null);
   const [zipping, setZipping] = useState<number | null>(null);
   const [error, setError] = useState("");
@@ -32,6 +33,7 @@ export default function OriginalsGrid({ photos, zipName }: { photos: Original[];
       a.href = url;
       a.download = `${zipName}.zip`;
       a.click();
+      onDownload?.();
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch {
       setError("Não foi possível baixar todas. Recarregue a página e tente de novo, ou baixe uma a uma.");
@@ -56,7 +58,7 @@ export default function OriginalsGrid({ photos, zipName }: { photos: Original[];
             </button>
             <div className="mt-1.5 flex items-baseline justify-between gap-2 text-sm">
               <span className="min-w-0 truncate" title={p.name}><span className="tabular-nums">{num(p.number)}</span> <span className="text-slate-deep/70">{p.name}</span></span>
-              <a href={p.download} className="shrink-0 underline underline-offset-4">Baixar</a>
+              <a href={p.download} onClick={() => onDownload?.()} className="shrink-0 underline underline-offset-4">Baixar</a>
             </div>
           </li>
         ))}
@@ -65,7 +67,7 @@ export default function OriginalsGrid({ photos, zipName }: { photos: Original[];
       {zoomed !== null && (
         <Lightbox shots={photos.map((p) => ({ src: p.view, alt: `Foto número ${num(p.number)}` }))} index={zoomed} onIndex={setZoomed} onClose={() => setZoomed(null)}>
           <span className="tabular-nums">Nº {num(photos[zoomed].number)}</span>
-          <a href={photos[zoomed].download} className="border border-paper/60 px-5 py-3 hover:border-paper">Baixar</a>
+          <a href={photos[zoomed].download} onClick={() => onDownload?.()} className="border border-paper/60 px-5 py-3 hover:border-paper">Baixar</a>
         </Lightbox>
       )}
     </div>
